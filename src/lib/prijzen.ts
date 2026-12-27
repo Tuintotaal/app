@@ -1,6 +1,6 @@
 // Gegevens rond de prijslijst. Bedragen uit de database zijn excl. btw.
 
-export const EENHEDEN = ["stuk", "m²", "m¹", "m³", "zak", "doos", "dag", "uur"] as const;
+export const EENHEDEN = ["stuk", "m²", "m¹", "m³", "kg", "zak", "doos", "dag", "uur"] as const;
 export type Eenheid = (typeof EENHEDEN)[number];
 
 export const BTW_TARIEVEN = [21, 9, 0] as const;

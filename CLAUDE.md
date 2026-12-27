@@ -18,7 +18,7 @@ De gebruiker is meestal geen programmeur. Leg stappen kort uit in gewone taal en
 - **Btw: 21% standaard, 9% voor planten.** Btw-percentage hoort bij elke regel. Btw per tarief optellen en tonen.
 - Materiaalprijs = inkoopprijs × (1 + opslag%), afgerond op 2 decimalen.
 - Uurtarieven: instelbaar in de prijslijst (groep Uren) en gekoppeld bij Bedrijf. Reistijd telt als manuren.
-- Eenheden: stuk, m², m¹, m³, zak, doos, dag, uur.
+- Eenheden: stuk, m², m¹, m³, kg, zak, doos, dag, uur (lijst `EENHEDEN` in prijzen.ts én controle op `prijsitems.eenheid` in de database).
 - **Alle geldberekeningen via [src/lib/geld.ts](src/lib/geld.ts)** (hele centen, afronden half van nul af, gelijk aan Postgres `round()`). Bedragen naar de database als tekst via `centenNaarDecimaal`, nooit als JS-kommagetal. De database rekent de verkoopprijs van een prijsitem zelf uit (trigger `bereken_prijsitem`).
 - Prijslijst (`prijsgroepen`, `prijsitems`): codes `GG-NNN` (bijv. 01-101), automatisch. Groepen worden automatisch op volgorde van soort hernummerd en artikelcodes schuiven mee, dus **codes zijn niet vast**. Prijsitems zijn alleen leesbaar voor de eigenaar.
 - Offerte-, werkbon- en factuurregels verwijzen naar een prijsitem via `prijsitem_id` (uuid), **nooit via code of naam**, en kopiëren omschrijving, eenheid, prijs en btw op het moment van toevoegen.
