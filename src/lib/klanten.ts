@@ -40,3 +40,20 @@ export function routeLink(klant: Pick<Klant, "adres" | "postcode" | "plaats">): 
   if (!adres) return null;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adres)}`;
 }
+
+const TUSSENVOEGSELS = new Set(["van", "de", "den", "der", "het", "'t", "’t", "ten", "ter", "te", "op", "in", "von", "la", "le", "el", "al"]);
+const BEDRIJF = /&|\d|(^|\s)(b\.?v\.?|v\.?o\.?f\.?|n\.?v\.?|vve|stichting|vereniging|gemeente|firma|bedrijf)(\s|$)/i;
+
+// Achternaam voor bestandsnamen: "Piet van Dijk" → "van Dijk". De app bewaart de naam in één veld,
+// dus dit is een benadering; een bedrijfsnaam blijft heel.
+export function achternaam(klant: { naam: string; notities?: string | null }): string {
+  const naam = klant.naam.trim().replace(/\s+/g, " ");
+  if (BEDRIJF.test(naam) || /^contactpersoon:/im.test(klant.notities ?? "")) return naam;
+  if (naam.includes(",")) return naam.split(",")[0].trim(); // "Dijk, Piet van"
+  const woorden = naam.split(" ");
+  if (TUSSENVOEGSELS.has(woorden[0].toLowerCase())) return naam; // "de Vries"
+  const streepje = woorden.indexOf("-"); // "Anna Smit - de Boer"
+  if (streepje > 1) return woorden.slice(streepje - 1).join(" ");
+  const begin = woorden.findIndex((w) => TUSSENVOEGSELS.has(w.toLowerCase()));
+  return woorden.slice(begin > 0 && begin < woorden.length - 1 ? begin : -1).join(" ");
+}

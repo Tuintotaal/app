@@ -7,6 +7,7 @@ import PaginaKop from "@/components/PaginaKop";
 import VerwijderKnop from "@/components/VerwijderKnop";
 import { toonDatum, vandaagIso } from "@/lib/datum";
 import { factuurTotalen, statusWeergave, uitDatabase, type FactuurregelRij, type FactuurStatus } from "@/lib/facturen";
+import { achternaam } from "@/lib/klanten";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
 import { creditfactuurVerwijderen, factuurVervallen, factuurVerwijderen } from "../acties";
 import FactuurTabel from "../FactuurTabel";
@@ -27,7 +28,7 @@ type Factuur = {
   vervallen_op: string | null;
   credit_van: string | null;
   origineel: { id: string; factuurnummer: string; status: FactuurStatus } | null;
-  klant: { id: string; naam: string; adres: string | null; postcode: string | null; plaats: string | null } | null;
+  klant: { id: string; naam: string; adres: string | null; postcode: string | null; plaats: string | null; notities: string | null } | null;
   project: { id: string; naam: string; projectnummer: string } | null;
   regels: FactuurregelRij[];
 };
@@ -47,7 +48,7 @@ export default async function FactuurPagina({ params }: PageProps<"/facturen/[id
       .select(
         `id, factuurnummer, datum, vervaldatum, betreft, status, betaald_op, vervallen_op, credit_van,
          origineel:credit_van(id, factuurnummer, status),
-         klant:klanten(id, naam, adres, postcode, plaats), project:projecten(id, naam, projectnummer),
+         klant:klanten(id, naam, adres, postcode, plaats, notities), project:projecten(id, naam, projectnummer),
          regels:factuurregels(id, volgorde, blok, omschrijving, aantal, eenheid, prijs, btw, offerte_id)`,
       )
       .eq("id", id)
@@ -85,6 +86,11 @@ export default async function FactuurPagina({ params }: PageProps<"/facturen/[id
   const toonBetaald = factuur.status === "open" || factuur.status === "betaald";
 
   const titel = isCredit ? "Creditfactuur" : "Factuur";
+  // Bijv. "Factuur FA2027001 - van Dijk - 05-01-2027"
+  const pdfNaam = [`${titel} ${factuur.factuurnummer}`, factuur.klant && achternaam(factuur.klant), toonDatum(factuur.datum)]
+    .filter(Boolean)
+    .join(" - ")
+    .replace(/[\\/:*?"<>|]/g, "");
 
   return (
     <div className="flex flex-1 flex-col pb-24">
@@ -149,15 +155,21 @@ export default async function FactuurPagina({ params }: PageProps<"/facturen/[id
 
           {toonPdf && (
             <FactuurPdfKnoppen
-              bestandsnaam={`${titel} ${factuur.factuurnummer}${factuur.klant ? ` - ${factuur.klant.naam}` : ""}.pdf`.replace(/[\\/:*?"<>|]/g, "")}
+              bestandsnaam={`${pdfNaam}.pdf`}
               gegevens={{
+                documentTitel: pdfNaam,
                 factuurnummer: factuur.factuurnummer,
                 datum: factuur.datum,
                 vervaldatum: factuur.vervaldatum,
                 betreft: factuur.betreft,
                 regels,
                 bedrijf,
-                klant: factuur.klant,
+                klant: factuur.klant && {
+                  naam: factuur.klant.naam,
+                  adres: factuur.klant.adres,
+                  postcode: factuur.klant.postcode,
+                  plaats: factuur.klant.plaats,
+                },
                 projectnummer: factuur.project?.projectnummer ?? null,
                 creditVoor: factuur.origineel?.factuurnummer ?? null,
               }}

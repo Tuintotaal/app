@@ -10,6 +10,7 @@ import { factuurTotalen, type FactuurRegel } from "@/lib/facturen";
 import { toonAantal, toonBedrag } from "@/lib/geld";
 
 export type FactuurPdfGegevens = {
+  documentTitel: string; // naam die een PDF-lezer bovenaan toont
   factuurnummer: string;
   datum: string;
   vervaldatum: string;
@@ -86,7 +87,7 @@ export default function FactuurPdf({ gegevens: g }: { gegevens: FactuurPdfGegeve
   }
 
   return (
-    <Document title={`${titel} ${g.factuurnummer}`} author={b.naam} creator={b.naam} producer={b.naam} language="nl">
+    <Document title={g.documentTitel} author={b.naam} creator={b.naam} producer={b.naam} language="nl">
       <Page size="A4" style={s.pagina}>
         <View style={s.voet} fixed>
           <Text>
