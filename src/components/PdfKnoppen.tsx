@@ -85,4 +85,4 @@ export default function PdfKnoppen({
   );
 }
 
-export const logoUrl = () => new URL("/logo.png", window.location.origin).href;
+export const logoBreedUrl = () => new URL("/logo-breed.png", window.location.origin).href; // zonder lege rand

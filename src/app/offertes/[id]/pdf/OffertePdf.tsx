@@ -53,7 +53,7 @@ const GRIJS = "#6B7280";
 const s = StyleSheet.create({
   pagina: { paddingTop: 36, paddingBottom: 64, paddingHorizontal: 40, fontSize: 9, fontFamily: "Helvetica", color: "#1F2A17", lineHeight: 1.35 },
   kop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 },
-  logo: { width: 96, height: 96 },
+  logo: { width: 260, height: 90, objectFit: "contain", objectPosition: "left top" }, // past zich aan de vorm van het logo aan
   bedrijf: { textAlign: "right", fontSize: 8.5, color: GRIJS },
   bedrijfNaam: { fontSize: 11, fontFamily: "Helvetica-Bold", color: DONKER, marginBottom: 2 },
   adresBlok: { flexDirection: "row", justifyContent: "space-between", marginBottom: 20 },

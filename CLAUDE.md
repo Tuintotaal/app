@@ -38,7 +38,7 @@ De gebruiker is meestal geen programmeur. Leg stappen kort uit in gewone taal en
 ## Huisstijl
 
 - Bedrijfsnaam en kleuren: [src/lib/huisstijl.ts](src/lib/huisstijl.ts) én [src/app/globals.css](src/app/globals.css) (Tailwind: `merk-donker`, `merk-licht`, `merk-zacht`).
-- Logo: `assets/logo-origineel.png`. Na vervangen: `node scripts/maak-iconen.mjs` maakt `public/logo.png` en de app-iconen.
+- Logo: `assets/logo-origineel.png`. Na vervangen: `node scripts/maak-iconen.mjs` maakt `public/logo.png`, `public/logo-breed.png` (zonder lege rand, voor de PDF's) en de app-iconen.
 - Mobiel eerst: de app wordt vooral op de telefoon gebruikt (PWA). Grote knoppen, menubalk onderaan met Agenda, Klanten, Projecten, To do's en Meer.
 
 ## Techniek

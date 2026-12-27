@@ -8,6 +8,9 @@ const wit = { r: 255, g: 255, b: 255, alpha: 1 };
 // Logo voor op de pagina (transparante achtergrond)
 await sharp(bron).resize(640, 640).png().toFile("public/logo.png");
 
+// Logo zonder lege rand, voor bovenaan de offerte en factuur
+await sharp(bron).trim().png().toFile("public/logo-breed.png");
+
 // Iconen voor het beginscherm: logo op wit, met wat ruimte rondom
 async function icoon(maat, uit, marge) {
   const binnen = Math.round(maat * (1 - 2 * marge));

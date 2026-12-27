@@ -18,7 +18,7 @@ import { BTW_TARIEVEN, EENHEDEN, huidigZinnetje, ZINNETJES, zetZinnetje, type Pr
 import { offerteKopieren, offerteOpslaan, offerteStatusZetten } from "../acties";
 import ArtikelKiezer from "@/components/ArtikelKiezer";
 import type { OffertePdfGegevens } from "./pdf/OffertePdf";
-import PdfKnoppen, { logoUrl } from "@/components/PdfKnoppen";
+import PdfKnoppen, { logoBreedUrl } from "@/components/PdfKnoppen";
 
 const nieuweKey = () => crypto.randomUUID();
 
@@ -235,7 +235,7 @@ export default function OfferteBewerker({
               import("@react-pdf/renderer"),
               import("./pdf/OffertePdf"),
             ]);
-            return maak(<OffertePdf gegevens={{ ...pdf.basis, kop, tuindelen, logoUrl: logoUrl() }} />).toBlob();
+            return maak(<OffertePdf gegevens={{ ...pdf.basis, kop, tuindelen, logoUrl: logoBreedUrl() }} />).toBlob();
           }}
           bestandsnaam={pdf.bestandsnaam}
           uitgeschakeld={gewijzigd || tuindelen.length === 0}
