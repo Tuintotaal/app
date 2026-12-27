@@ -3,15 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { centenNaarDecimaal, decimaalNaarCenten, duizendstenNaarDecimaal, leesAantal } from "@/lib/geld";
-import {
-  isKwartier,
-  leesTotaalUren,
-  PAUZES,
-  tijdNaarMinuten,
-  UREN_OMSCHRIJVING,
-  type Job,
-  type RegistratieSoort,
-} from "@/lib/registraties";
+import { UREN_OMSCHRIJVING, type Job, type RegistratieSoort } from "@/lib/registraties";
+import { leesUren } from "@/lib/uren";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
 
 export type FormulierStatus = { fout?: string; velden?: Record<string, string> };
@@ -45,7 +38,7 @@ export async function registratieOpslaan(
 ): Promise<FormulierStatus> {
   const supabase = await ingelogdeSupabase();
   const ingevuld = Object.fromEntries(
-    ["datum", "job", "invoer", "begintijd", "eindtijd", "pauze_minuten", "totaal_uren", "medewerker_naam", "prijsitem_id", "aantal", "notitie"].map((v) => [v, tekst(f, v)]),
+    ["datum", "job", "prijsitem_id", "aantal", "notitie"].map((v) => [v, tekst(f, v)]),
   );
   const fout = (bericht: string) => ({ fout: bericht, velden: ingevuld });
 
@@ -61,48 +54,46 @@ export async function registratieOpslaan(
   if (!DATUM.test(datum)) return fout("Vul een geldige datum in.");
 
   const basis = { project_id: projectId, datum, soort, job, notitie: tekst(f, "notitie") || null };
-  let gegevens: Record<string, unknown>;
+  let gegevens: Record<string, unknown>[]; // werkuren: één per persoon
 
   if (soort === "werkuren") {
-    // Óf van–tot (begin, eind, pauze), óf alleen een totaal aantal uren.
-    let tijden: { begintijd: string | null; eindtijd: string | null; pauze_minuten: number; totaal_minuten: number | null };
-    if (tekst(f, "invoer") === "totaal") {
-      const totaal = leesTotaalUren(tekst(f, "totaal_uren"));
-      if (totaal === null) return fout("Vul het totaal in op hele kwartieren, bijvoorbeeld 6,5 of 6,25 of 16.");
-      tijden = { begintijd: null, eindtijd: null, pauze_minuten: 0, totaal_minuten: totaal };
-    } else {
-      const begin = tekst(f, "begintijd");
-      const eind = tekst(f, "eindtijd");
-      const pauze = Number(tekst(f, "pauze_minuten") || "0");
-      if (!isKwartier(begin) || !isKwartier(eind)) return fout("Kies een begin- en eindtijd.");
-      if (!PAUZES.includes(pauze)) return fout("Kies een pauze.");
-      if (tijdNaarMinuten(eind) <= tijdNaarMinuten(begin)) return fout("De eindtijd moet na de begintijd liggen.");
-      if (tijdNaarMinuten(eind) - tijdNaarMinuten(begin) <= pauze) return fout("De pauze is langer dan de gewerkte tijd.");
-      tijden = { begintijd: begin, eindtijd: eind, pauze_minuten: pauze, totaal_minuten: null };
-    }
+    const { regels, fout: urenFout } = leesUren(tekst(f, "uren"));
+    if (regels === null) return fout(urenFout);
+    if (id && regels.length !== 1) return fout("Kies bij wijzigen één persoon.");
 
-    // Uurtarief vastleggen zoals het nu is: onderhoud → onderhoudstarief, aanleg en meerwerk → aanlegtarief.
+    // Uurtarief vastleggen zoals het nu is: het tarief van de gekozen persoon, of anders het
+    // standaardtarief: onderhoud → onderhoudstarief, aanleg en meerwerk → aanlegtarief.
     const { data: bedrijf } = await supabase
       .from("bedrijf")
       .select("uurtarief_onderhoud_id, uurtarief_aanleg_id")
       .eq("id", 1)
       .maybeSingle();
-    const tariefId = job === "onderhoud" ? bedrijf?.uurtarief_onderhoud_id : bedrijf?.uurtarief_aanleg_id;
-    const { data: tarief } = tariefId
-      ? await supabase.from("prijsitems").select("id, verkoopprijs, btw").eq("id", tariefId).maybeSingle()
-      : { data: null };
+    const standaardId: string | null =
+      (job === "onderhoud" ? bedrijf?.uurtarief_onderhoud_id : bedrijf?.uurtarief_aanleg_id) ?? null;
+    const ids = [...new Set(regels.map((r) => r.tarief_id ?? standaardId).filter((t) => t !== null))];
+    const { data: tarieven, error: tariefFout } = await supabase
+      .from("prijsitems")
+      .select("id, verkoopprijs, btw, prijsgroepen!inner(soort)")
+      .in("id", ids)
+      .eq("prijsgroepen.soort", "uren");
+    if (tariefFout) return fout("De uurtarieven konden niet worden geladen. Probeer het opnieuw.");
 
-    gegevens = {
-      ...basis,
-      ...tijden,
-      medewerker_naam: tekst(f, "medewerker_naam") || null,
-      omschrijving: UREN_OMSCHRIJVING[job],
-      prijsitem_id: tarief?.id ?? null,
-      aantal: null,
-      eenheid: "uur",
-      prijs: tarief ? centenNaarDecimaal(decimaalNaarCenten(tarief.verkoopprijs) ?? 0) : null,
-      btw: tarief?.btw ?? 21,
-    };
+    gegevens = [];
+    for (const { naam, tarief_id, ...tijden } of regels) {
+      const tarief = tarieven.find((t) => t.id === (tarief_id ?? standaardId));
+      if (tarief_id && !tarief) return fout("Dit uurtarief bestaat niet (meer). Vernieuw de pagina en kies opnieuw.");
+      gegevens.push({
+        ...basis,
+        ...tijden,
+        medewerker_naam: naam,
+        omschrijving: UREN_OMSCHRIJVING[job],
+        prijsitem_id: tarief?.id ?? null,
+        aantal: null,
+        eenheid: "uur",
+        prijs: tarief ? centenNaarDecimaal(decimaalNaarCenten(tarief.verkoopprijs) ?? 0) : null,
+        btw: tarief?.btw ?? 21,
+      });
+    }
   } else {
     const prijsitemId = tekst(f, "prijsitem_id");
     const aantal = leesAantal(tekst(f, "aantal"));
@@ -136,7 +127,7 @@ export async function registratieOpslaan(
       };
     }
 
-    gegevens = {
+    gegevens = [{
       ...basis,
       begintijd: null,
       eindtijd: null,
@@ -146,12 +137,12 @@ export async function registratieOpslaan(
       prijsitem_id: prijsitemId,
       aantal: duizendstenNaarDecimaal(aantal),
       ...vast,
-    };
+    }];
   }
 
   if (id) {
     if (!UUID.test(id)) return fout("Deze registratie bestaat niet.");
-    const { error } = await supabase.from("registraties").update(gegevens).eq("id", id);
+    const { error } = await supabase.from("registraties").update(gegevens[0]).eq("id", id);
     if (error) return fout(vertaalFout(error.message));
   } else {
     const { error } = await supabase.from("registraties").insert(gegevens);

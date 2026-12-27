@@ -6,7 +6,7 @@ import { vandaagIso } from "@/lib/datum";
 import { REGISTRATIE_VELDEN, SOORT_LABEL, standaardJob, type Registratie } from "@/lib/registraties";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
 import { registratieVerwijderen } from "../acties";
-import { haalKeuzes, haalProject } from "../gegevens";
+import { haalKeuzes, haalProject, haalStandaardTariefId } from "../gegevens";
 import RegistratieFormulier from "../RegistratieFormulier";
 
 export const metadata: Metadata = { title: "Registratie wijzigen" };
@@ -23,7 +23,10 @@ export default async function RegistratiePagina({ params }: PageProps<"/projecte
   const registratie = data as Registratie | null;
   if (!project || !registratie) notFound();
 
-  const keuzes = await haalKeuzes(registratie.soort);
+  const [keuzes, standaardTariefId] = await Promise.all([
+    haalKeuzes(registratie.soort),
+    registratie.soort === "werkuren" ? haalStandaardTariefId(registratie.job) : null,
+  ]);
   const terug = { href: `/projecten/${project.id}/werkbon`, label: project.naam };
 
   return (
@@ -41,6 +44,7 @@ export default async function RegistratiePagina({ params }: PageProps<"/projecte
               soort={registratie.soort}
               standaardJob={standaardJob(project.soort)}
               registratie={registratie}
+              standaardTariefId={standaardTariefId}
               vandaag={vandaagIso()}
               groepen={keuzes.groepen}
               artikelen={keuzes.artikelen}
