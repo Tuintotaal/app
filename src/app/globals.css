@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Huisstijl: TIJDELIJKE kleuren — vervangen door die van het bedrijf (zelfde waarden als src/lib/huisstijl.ts).
+   Gebruik in Tailwind als bijvoorbeeld bg-merk-donker of text-merk-licht. */
+@theme {
+  --color-merk-donker: #3f4a5a;
+  --color-merk-licht: #7a8ba0;
+  --color-merk-zacht: #f1f3f6;
+  --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+body {
+  background: #ffffff;
+  color: #1f2a17;
+}
+
+/* iPhone geeft datum- en tijdvakken een vaste minimale breedte, waardoor ze over het vak
+   ernaast heen lopen. Zo passen ze zich aan de beschikbare ruimte aan. */
+input[type="date"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  display: block;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Velden in een raster mogen smaller worden dan hun inhoud. */
+label {
+  min-width: 0;
+}

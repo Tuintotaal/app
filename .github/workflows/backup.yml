@@ -1,0 +1,82 @@
+# Wekelijkse back-up van de database van de app.
+# Elke zondag om 04:00 (Nederlandse wintertijd) maakt GitHub een volledige kopie van de database,
+# versleutelt die met het back-upwachtwoord van de eigenaar en bewaart hem 90 dagen bij deze workflow-run.
+# Ook handmatig te starten: GitHub → Actions → "Wekelijkse back-up" → Run workflow.
+#
+# Nodig (GitHub → Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL    = verbindingsgegevens "Session pooler" uit Supabase (met databasewachtwoord)
+#   BACKUP_WACHTWOORD  = zelfgekozen wachtwoord om de back-up te versleutelen (bewaar het goed!)
+#
+# Terugzetten: bestand downloaden, ontsleutelen met
+#   gpg --decrypt backup.tar.gz.gpg > backup.tar.gz
+# en de .dump-bestanden terugzetten met pg_restore (Claude kan daarbij helpen).
+
+name: Wekelijkse back-up
+
+on:
+  schedule:
+    - cron: "0 3 * * 0" # zondag 03:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Controleren of de geheimen zijn ingevuld
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_WACHTWOORD: ${{ secrets.BACKUP_WACHTWOORD }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_WACHTWOORD" ]; then
+            echo "::error::SUPABASE_DB_URL of BACKUP_WACHTWOORD ontbreekt (GitHub → Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: PostgreSQL-hulpprogramma's installeren (versie 17)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Back-up maken en versleutelen
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_WACHTWOORD: ${{ secrets.BACKUP_WACHTWOORD }}
+        run: |
+          set -euo pipefail
+          # Spaties en enters rond de geplakte verbindingsregel weghalen (anders "database postgres<enter> does not exist").
+          SUPABASE_DB_URL="$(printf '%s' "$SUPABASE_DB_URL" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          # Ook bij het back-upwachtwoord: geen onzichtbare enter of spatie meeversleutelen.
+          BACKUP_WACHTWOORD="$(printf '%s' "$BACKUP_WACHTWOORD" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          PG=/usr/lib/postgresql/17/bin
+          DATUM=$(TZ=Europe/Amsterdam date +%Y-%m-%d)
+          mkdir -p backup
+          # 1. Alle eigen tabellen en functies (klanten, projecten, offertes, facturen, ...).
+          $PG/pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges -Fc -f backup/public.dump
+          # 2. De inloggegevens (gebruikers), nodig om de gegevens compleet terug te zetten.
+          $PG/pg_dump "$SUPABASE_DB_URL" --data-only --table=auth.users --no-owner --no-privileges -Fc -f backup/auth-users.dump
+          # 3. Lijst van de foto's (de foto's zelf staan in Supabase Storage).
+          $PG/pg_dump "$SUPABASE_DB_URL" --data-only --table=storage.objects --no-owner --no-privileges -Fc -f backup/storage-objects.dump
+          echo "Back-up van $DATUM" > backup/LEES-MIJ.txt
+          ls -la backup
+          tar -czf backup.tar.gz backup
+          # Versleutelen: zonder BACKUP_WACHTWOORD is het bestand niet te openen (ook niet door GitHub).
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_WACHTWOORD" \
+            -o "backup-$DATUM.tar.gz.gpg" backup.tar.gz
+          rm -rf backup backup.tar.gz
+          echo "DATUM=$DATUM" >> "$GITHUB_ENV"
+
+      - name: Back-up bewaren (90 dagen)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ env.DATUM }}
+          path: backup-*.tar.gz.gpg
+          retention-days: 90
+          if-no-files-found: error
