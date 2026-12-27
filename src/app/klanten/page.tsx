@@ -30,6 +30,13 @@ export default async function KlantenPagina() {
         }
       />
 
+      <Link
+        href="/klanten/importeren"
+        className="px-5 pt-3 text-sm font-semibold text-merk-donker underline"
+      >
+        Klanten importeren uit Excel
+      </Link>
+
       {error ? (
         <p role="alert" className="m-5 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           De klanten konden niet worden geladen. Controleer je internetverbinding en probeer het opnieuw.

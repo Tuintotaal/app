@@ -17,7 +17,7 @@ Deze app is een kopie met **tijdelijke waarden**. Vul onderstaande punten in voo
 
 1. **GitHub**: privé repository (deze code staat erin).
 2. **Supabase**: nieuw project, **regio in de EU**.
-   - Alle bestanden in `supabase/migrations/` **op volgorde** uitvoeren (001 t/m 019) in de SQL Editor.
+   - Alle bestanden in `supabase/migrations/` **op volgorde** uitvoeren (001 t/m 020) in de SQL Editor.
    - Authentication → Users → eigen account aanmaken (Auto Confirm aan).
    - Authentication → Sign In / Providers → **Allow new users to sign up uit**.
 3. **`.env.local`** in deze map (niet in Git) met de eigen Supabase-gegevens:
