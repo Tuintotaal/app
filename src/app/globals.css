@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
-/* Huisstijl: TIJDELIJKE kleuren — vervangen door die van het bedrijf (zelfde waarden als src/lib/huisstijl.ts).
+/* Huisstijl: kleuren van TuinTotaal (zelfde waarden als src/lib/huisstijl.ts).
    Gebruik in Tailwind als bijvoorbeeld bg-merk-donker of text-merk-licht. */
 @theme {
-  --color-merk-donker: #3f4a5a;
-  --color-merk-licht: #7a8ba0;
-  --color-merk-zacht: #f1f3f6;
+  --color-merk-donker: #1f6b43;
+  --color-merk-licht: #339966;
+  --color-merk-zacht: #eff7f2;
   --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
