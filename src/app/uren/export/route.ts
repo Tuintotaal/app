@@ -1,14 +1,11 @@
 import { naarCsv } from "@/lib/csv";
 import { isIsoDatum, toonDatum, weeknummer } from "@/lib/datum";
-import { JOB_KORT, kortTijd, type Registratie } from "@/lib/registraties";
+import { JOB_KORT, kortTijd } from "@/lib/registraties";
 import { haalAlles } from "@/lib/supabase/haalAlles";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
+import type { UrenRij } from "../UrenPdf";
 
-// Urenregistratie als CSV voor Excel, van en met de gekozen datums. Alleen voor de eigenaar.
-
-type UrenRij = Pick<Registratie, "datum" | "job" | "begintijd" | "eindtijd" | "pauze_minuten" | "minuten" | "medewerker_naam" | "notitie" | "status"> & {
-  project: { naam: string; projectnummer: string; klant: { naam: string } | null } | null;
-};
+// Urenregistratie als CSV voor Excel (of als JSON voor de PDF, met ?als=json), van en met de gekozen datums. Alleen voor de eigenaar.
 
 const KOLOMMEN = ["Datum", "Week", "Medewerker", "Uren", "Begin", "Einde", "Pauze (min)", "Soort werk", "Projectnummer", "Project", "Klant", "Notitie", "Gefactureerd"];
 
@@ -38,6 +35,8 @@ export async function GET(request: Request) {
       .range(a, b),
   );
   if (fout) return new Response("De uren konden niet worden geladen. Probeer het opnieuw.", { status: 500 });
+
+  if (searchParams.get("als") === "json") return Response.json(rijen, { headers: { "Cache-Control": "no-store" } });
 
   const csv = naarCsv(
     rijen.map((r) => ({

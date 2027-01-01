@@ -18,6 +18,9 @@ function kanBestandDelen(): boolean {
   return kanDelenUitkomst;
 }
 
+// Fout met een eigen melding voor de gebruiker.
+export class PdfFout extends Error {}
+
 // Zet een bestand in de map Downloads.
 export function bewaarBestand(inhoud: Blob, bestandsnaam: string) {
   const url = URL.createObjectURL(inhoud);
@@ -53,8 +56,8 @@ export default function PdfKnoppen({
     setBezig("downloaden");
     try {
       bewaarBestand(await bestand(), bestandsnaam);
-    } catch {
-      setFout("De PDF kon niet worden gemaakt. Probeer het opnieuw.");
+    } catch (e) {
+      setFout(e instanceof PdfFout ? e.message : "De PDF kon niet worden gemaakt. Probeer het opnieuw.");
     } finally {
       setBezig(null);
     }
@@ -66,7 +69,8 @@ export default function PdfKnoppen({
     try {
       await navigator.share({ files: [await bestand()], title: bestandsnaam.replace(/\.pdf$/, "") });
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setFout("Delen is niet gelukt. Probeer 'PDF downloaden'.");
+      if (e instanceof PdfFout) setFout(e.message);
+      else if (!(e instanceof DOMException && e.name === "AbortError")) setFout("Delen is niet gelukt. Probeer 'PDF downloaden'.");
     } finally {
       setBezig(null);
     }
