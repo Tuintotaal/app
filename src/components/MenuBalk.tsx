@@ -9,7 +9,7 @@ import UitlogKnop from "./UitlogKnop";
 const isActief = (pad: string, href: string) => (href === "/" ? pad === "/" : pad.startsWith(href));
 
 // Menubalk onderaan elk scherm, zoals een gewone telefoon-app.
-// "Meer" klapt een paneel uit met Start, Facturen, Uren, Prijslijst, Bedrijf en Uitloggen.
+// "Meer" klapt een paneel uit met Start, Facturen, Uren, Personeel, Prijslijst, Bedrijf en Uitloggen.
 export default function MenuBalk() {
   const pad = usePathname();
   const [open, setOpen] = useState(false);

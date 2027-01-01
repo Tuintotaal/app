@@ -8,11 +8,13 @@ import {
   regelVoorOfferte,
   resterend,
   sorteerOpBlok,
+  type Betaalconditie,
   type OfferteDeel,
 } from "@/lib/facturen";
 import { centenNaarDecimaal, leesBedrag, toonAantal, toonBedrag } from "@/lib/geld";
 import { JOB_KLEUR, JOB_KORT, toonDuur, type Registratie } from "@/lib/registraties";
 import { factuurUitWerkbon } from "../../../facturen/acties";
+import BetaalconditieKeuze from "../../../facturen/BetaalconditieKeuze";
 import FactuurTabel from "../../../facturen/FactuurTabel";
 
 const invoerStijl =
@@ -24,15 +26,18 @@ export default function FactuurConcept({
   registraties,
   offerteDelen,
   vandaag,
+  betaaltermijn,
 }: {
   projectId: string;
   projectNaam: string;
   registraties: Registratie[];
   offerteDelen: OfferteDeel[];
   vandaag: string;
+  betaaltermijn: number;
 }) {
   const [datum, setDatum] = useState(vandaag);
   const [betreft, setBetreft] = useState(projectNaam);
+  const [betaalconditie, setBetaalconditie] = useState<Betaalconditie>("termijn");
   const [gekozen, setGekozen] = useState(() => new Set(registraties.map((r) => r.id)));
   const [bedragen, setBedragen] = useState<Record<string, string>>(() =>
     Object.fromEntries(offerteDelen.map((d) => [`${d.offerte_id}-${d.btw}`, centenNaarDecimaal(Math.max(0, resterend(d))).replace(".", ",")])),
@@ -83,6 +88,7 @@ export default function FactuurConcept({
       const resultaat = await factuurUitWerkbon(projectId, {
         datum,
         betreft,
+        betaalconditie,
         registratieIds: [...gekozen],
         offerteBedragen: offerteDelen.map((d) => ({ offerte_id: d.offerte_id, btw: d.btw, bedrag: bedragen[`${d.offerte_id}-${d.btw}`] ?? "" })),
       });
@@ -101,6 +107,7 @@ export default function FactuurConcept({
           Betreft
           <input value={betreft} onChange={(e) => setBetreft(e.target.value)} className={invoerStijl} />
         </label>
+        <BetaalconditieKeuze waarde={betaalconditie} onKies={setBetaalconditie} betaaltermijn={betaaltermijn} />
       </section>
 
       {offerteDelen.length > 0 && (

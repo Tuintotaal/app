@@ -1,5 +1,6 @@
 import { BEDRIJFSNAAM } from "@/lib/huisstijl";
 import { strToU8, zipSync } from "fflate";
+import { naarCsv, type CsvRij } from "@/lib/csv";
 import { vandaagIso } from "@/lib/datum";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -21,28 +22,15 @@ const TABELLEN: { tabel: string; bestand: string }[] = [
   { tabel: "afspraken", bestand: "agenda" },
   { tabel: "facturen", bestand: "facturen" },
   { tabel: "factuurregels", bestand: "factuurregels" },
+  { tabel: "todos", bestand: "todos" },
+  { tabel: "medewerkers", bestand: "medewerkers" },
+  { tabel: "verlofrechten", bestand: "verlofrechten" },
+  { tabel: "verlof", bestand: "verlof" },
 ];
 
 const PORTIE = 1000; // Supabase geeft maximaal 1000 rijen per keer
 
-type Rij = Record<string, unknown>;
-
-// Excel (Nederlands) verwacht ; als scheidingsteken en een komma in getallen.
-function naarCsv(rijen: Rij[]): string {
-  if (rijen.length === 0) return "";
-  const kolommen = [...new Set(rijen.flatMap((r) => Object.keys(r)))];
-  const cel = (waarde: unknown): string => {
-    let tekst: string;
-    if (waarde === null || waarde === undefined) tekst = "";
-    else if (typeof waarde === "number") tekst = String(waarde).replace(".", ",");
-    else if (typeof waarde === "boolean") tekst = waarde ? "ja" : "nee";
-    else if (typeof waarde === "object") tekst = JSON.stringify(waarde);
-    else tekst = String(waarde);
-    return /[";\n\r]/.test(tekst) ? `"${tekst.replace(/"/g, '""')}"` : tekst;
-  };
-  const regels = [kolommen.join(";"), ...rijen.map((r) => kolommen.map((k) => cel(r[k])).join(";"))];
-  return "\uFEFF" + regels.join("\r\n"); // BOM: Excel herkent dan de é, ë, € enz.
-}
+type Rij = CsvRij;
 
 export async function GET() {
   const supabase = await maakSupabaseServerClient();

@@ -6,7 +6,8 @@
 import { KLEUR_DONKER, KLEUR_LICHT, KLEUR_ZACHT } from "@/lib/huisstijl";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { toonDatum } from "@/lib/datum";
-import { factuurTotalen, type FactuurRegel } from "@/lib/facturen";
+import { betaalzin } from "@/lib/factuurmail";
+import { factuurTotalen, type Betaalconditie, type FactuurRegel } from "@/lib/facturen";
 import { toonAantal, toonBedrag } from "@/lib/geld";
 
 export type FactuurPdfGegevens = {
@@ -14,6 +15,7 @@ export type FactuurPdfGegevens = {
   factuurnummer: string;
   datum: string;
   vervaldatum: string;
+  betaalconditie: Betaalconditie;
   betreft: string | null;
   regels: FactuurRegel[];
   bedrijf: {
@@ -121,7 +123,12 @@ export default function FactuurPdf({ gegevens: g }: { gegevens: FactuurPdfGegeve
             <MetaRij label={isCredit ? "Creditnummer" : "Factuurnummer"} waarde={g.factuurnummer} vet />
             {isCredit && <MetaRij label="Voor factuur" waarde={g.creditVoor!} />}
             <MetaRij label="Datum" waarde={toonDatum(g.datum)} />
-            {!isCredit && <MetaRij label="Vervaldatum" waarde={toonDatum(g.vervaldatum)} />}
+            {!isCredit &&
+              (g.betaalconditie === "voor_aanvang" ? (
+                <MetaRij label="Betalen" waarde="Vóór aanvang werk" />
+              ) : (
+                <MetaRij label="Vervaldatum" waarde={toonDatum(g.vervaldatum)} />
+              ))}
             {g.projectnummer && <MetaRij label="Projectnummer" waarde={g.projectnummer} />}
             {b.kvk && <MetaRij label="KvK" waarde={b.kvk} />}
             {b.btw_nummer && <MetaRij label="Btw-nummer" waarde={b.btw_nummer} />}
@@ -188,10 +195,7 @@ export default function FactuurPdf({ gegevens: g }: { gegevens: FactuurPdfGegeve
               terugbetaald. Heeft u factuur {g.creditVoor} nog niet betaald, dan hoeft u voor het gecrediteerde deel niets te betalen.
             </Text>
           ) : (
-            <Text>
-              Wij verzoeken u vriendelijk het bedrag van {toonBedrag(totalen.incl)} uiterlijk {toonDatum(g.vervaldatum)} over te maken
-              {b.iban ? ` op rekening ${b.iban}` : ""} ten name van {b.naam}, onder vermelding van factuurnummer {g.factuurnummer}.
-            </Text>
+            <Text>{betaalzin({ ...g, totaalIncl: totalen.incl, iban: b.iban, bedrijfNaam: b.naam })}</Text>
           )}
         </View>
       </Page>

@@ -99,6 +99,16 @@ export const meerItems: MenuItem[] = [
     ),
   },
   {
+    href: "/personeel",
+    label: "Personeel",
+    icoon: (
+      <svg {...svg}>
+        <circle cx="12" cy="8" r="3.5" />
+        <path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6" />
+      </svg>
+    ),
+  },
+  {
     href: "/prijzen",
     label: "Prijslijst",
     icoon: (

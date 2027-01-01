@@ -18,6 +18,18 @@ function kanBestandDelen(): boolean {
   return kanDelenUitkomst;
 }
 
+// Zet een bestand in de map Downloads.
+export function bewaarBestand(inhoud: Blob, bestandsnaam: string) {
+  const url = URL.createObjectURL(inhoud);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = bestandsnaam;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 // Knoppen om een PDF te downloaden of (op de telefoon) te delen. maakPdf maakt de PDF pas als erop wordt getikt.
 export default function PdfKnoppen({
   maakPdf,
@@ -40,14 +52,7 @@ export default function PdfKnoppen({
     setFout(null);
     setBezig("downloaden");
     try {
-      const url = URL.createObjectURL(await bestand());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = bestandsnaam;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      bewaarBestand(await bestand(), bestandsnaam);
     } catch {
       setFout("De PDF kon niet worden gemaakt. Probeer het opnieuw.");
     } finally {

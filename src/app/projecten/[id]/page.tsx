@@ -193,6 +193,14 @@ export default async function ProjectPagina({ params }: PageProps<"/projecten/[i
               + Losse factuur (bijv. startnota)
             </Link>
           )}
+          {Boolean(isEigenaar) && (
+            <Link
+              href={`/projecten/${project.id}/nacalculatie`}
+              className="mt-2 flex items-center justify-center rounded-xl bg-merk-zacht py-2.5 font-semibold text-merk-donker hover:bg-merk-licht hover:text-white"
+            >
+              Nacalculatie (uren en materialen)
+            </Link>
+          )}
         </Blok>
       </main>
 

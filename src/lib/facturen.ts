@@ -15,6 +15,9 @@ import {
 } from "./geld";
 import type { Registratie } from "./registraties";
 
+// Wanneer er betaald moet worden: binnen de betaaltermijn, of vóór aanvang van de werkzaamheden.
+export type Betaalconditie = "termijn" | "voor_aanvang";
+
 export const BLOK = {
   offerte: "Volgens offerte",
   werk: "Werkzaamheden",

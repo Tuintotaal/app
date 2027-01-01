@@ -6,7 +6,8 @@ import MenuBalk from "@/components/MenuBalk";
 import PaginaKop from "@/components/PaginaKop";
 import VerwijderKnop from "@/components/VerwijderKnop";
 import { toonDatum, vandaagIso } from "@/lib/datum";
-import { factuurTotalen, statusWeergave, uitDatabase, type FactuurregelRij, type FactuurStatus } from "@/lib/facturen";
+import { factuurTotalen, statusWeergave, uitDatabase, type Betaalconditie, type FactuurregelRij, type FactuurStatus } from "@/lib/facturen";
+import { maakMail } from "@/lib/factuurmail";
 import { achternaam } from "@/lib/klanten";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
 import { creditfactuurVerwijderen, factuurVervallen, factuurVerwijderen } from "../acties";
@@ -22,13 +23,14 @@ type Factuur = {
   factuurnummer: string;
   datum: string;
   vervaldatum: string;
+  betaalconditie: Betaalconditie;
   betreft: string | null;
   status: FactuurStatus;
   betaald_op: string | null;
   vervallen_op: string | null;
   credit_van: string | null;
   origineel: { id: string; factuurnummer: string; status: FactuurStatus } | null;
-  klant: { id: string; naam: string; adres: string | null; postcode: string | null; plaats: string | null; notities: string | null } | null;
+  klant: { id: string; naam: string; adres: string | null; postcode: string | null; plaats: string | null; notities: string | null; email: string | null } | null;
   project: { id: string; naam: string; projectnummer: string } | null;
   regels: FactuurregelRij[];
 };
@@ -46,14 +48,14 @@ export default async function FactuurPagina({ params }: PageProps<"/facturen/[id
     supabase
       .from("facturen")
       .select(
-        `id, factuurnummer, datum, vervaldatum, betreft, status, betaald_op, vervallen_op, credit_van,
+        `id, factuurnummer, datum, vervaldatum, betaalconditie, betreft, status, betaald_op, vervallen_op, credit_van,
          origineel:credit_van(id, factuurnummer, status),
-         klant:klanten(id, naam, adres, postcode, plaats, notities), project:projecten(id, naam, projectnummer),
+         klant:klanten(id, naam, adres, postcode, plaats, notities, email), project:projecten(id, naam, projectnummer),
          regels:factuurregels(id, volgorde, blok, omschrijving, aantal, eenheid, prijs, btw, offerte_id)`,
       )
       .eq("id", id)
       .maybeSingle(),
-    supabase.from("bedrijf").select("naam, adres, postcode, plaats, telefoon, email, website, kvk, btw_nummer, iban").eq("id", 1).maybeSingle(),
+    supabase.from("bedrijf").select("naam, adres, postcode, plaats, telefoon, email, website, kvk, btw_nummer, iban, factuur_mailtekst").eq("id", 1).maybeSingle(),
     supabase.from("facturen").select("id, factuurnummer").eq("credit_van", id).maybeSingle(),
   ]);
   const factuur = data as unknown as Factuur | null;
@@ -86,6 +88,20 @@ export default async function FactuurPagina({ params }: PageProps<"/facturen/[id
   const toonBetaald = factuur.status === "open" || factuur.status === "betaald";
 
   const titel = isCredit ? "Creditfactuur" : "Factuur";
+  const mail = maakMail(
+    {
+      isCredit,
+      factuurnummer: factuur.factuurnummer,
+      datum: factuur.datum,
+      vervaldatum: factuur.vervaldatum,
+      betaalconditie: factuur.betaalconditie,
+      totaalIncl: totalen.incl,
+      klantNaam: factuur.klant?.naam ?? "klant",
+      bedrijfNaam: bedrijf.naam,
+      iban: bedrijf.iban,
+    },
+    (bedrijfData as { factuur_mailtekst: string | null } | null)?.factuur_mailtekst ?? null,
+  );
   // Bijv. "Factuur FA2027001 - van Dijk - 05-01-2027"
   const pdfNaam = [`${titel} ${factuur.factuurnummer}`, factuur.klant && achternaam(factuur.klant), toonDatum(factuur.datum)]
     .filter(Boolean)
@@ -141,8 +157,8 @@ export default async function FactuurPagina({ params }: PageProps<"/facturen/[id
             <dd>{toonDatum(factuur.datum)}</dd>
             {!isCredit && (
               <>
-                <dt className="text-gray-500">Vervaldatum</dt>
-                <dd>{toonDatum(factuur.vervaldatum)}</dd>
+                <dt className="text-gray-500">{factuur.betaalconditie === "voor_aanvang" ? "Betalen" : "Vervaldatum"}</dt>
+                <dd>{factuur.betaalconditie === "voor_aanvang" ? "Vóór aanvang van de werkzaamheden" : toonDatum(factuur.vervaldatum)}</dd>
               </>
             )}
           </dl>
@@ -156,11 +172,15 @@ export default async function FactuurPagina({ params }: PageProps<"/facturen/[id
           {toonPdf && (
             <FactuurPdfKnoppen
               bestandsnaam={`${pdfNaam}.pdf`}
+              klantId={factuur.klant?.id ?? null}
+              email={factuur.klant?.email ?? null}
+              mail={mail}
               gegevens={{
                 documentTitel: pdfNaam,
                 factuurnummer: factuur.factuurnummer,
                 datum: factuur.datum,
                 vervaldatum: factuur.vervaldatum,
+                betaalconditie: factuur.betaalconditie,
                 betreft: factuur.betreft,
                 regels,
                 bedrijf,

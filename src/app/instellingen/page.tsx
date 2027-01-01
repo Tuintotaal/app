@@ -30,7 +30,7 @@ export default async function InstellingenPagina() {
         <section className="mb-8 rounded-2xl border-2 border-merk-licht bg-merk-zacht p-4">
           <h2 className="text-lg font-semibold text-merk-donker">Back-up</h2>
           <p className="mt-1 text-sm text-gray-700">
-            Download al je gegevens in één bestand: klanten, projecten, prijslijst, offertes, werkbonnen, agenda en facturen.
+            Download al je gegevens in één bestand: klanten, projecten, prijslijst, offertes, werkbonnen, agenda, facturen, to do&apos;s en personeel.
             Het gratis abonnement van Supabase maakt zelf geen back-ups, dus doe dit regelmatig (bijvoorbeeld elke maand)
             en bewaar het bestand op een veilige plek. Er staan klantgegevens in.
           </p>
@@ -45,8 +45,7 @@ export default async function InstellingenPagina() {
             {data?.laatste_backup_op
               ? `Laatste back-up gedownload op ${toonDatum(String(data.laatste_backup_op).slice(0, 10))}. `
               : "Je hebt nog nooit zelf een back-up gedownload. "}
-            Foto&apos;s zitten er niet in; die blijven veilig in Supabase staan. Daarnaast maakt GitHub elke zondagnacht
-            automatisch een versleutelde back-up.
+            Foto&apos;s zitten er niet in; die blijven veilig in Supabase staan.
           </p>
         </section>
 

@@ -18,7 +18,7 @@ De gebruiker is meestal geen programmeur. Leg stappen kort uit in gewone taal en
 - **Btw: 21% standaard, 9% voor planten.** Btw-percentage hoort bij elke regel. Btw per tarief optellen en tonen.
 - Materiaalprijs = inkoopprijs × (1 + opslag%), afgerond op 2 decimalen.
 - Uurtarieven: instelbaar in de prijslijst (groep Uren) en gekoppeld bij Bedrijf. Reistijd telt als manuren.
-- Eenheden: stuk, m², m¹, m³, kg, zak, doos, dag, uur (lijst `EENHEDEN` in prijzen.ts én controle op `prijsitems.eenheid` in de database).
+- Eenheden: stuk, m², m¹, m³, kg, ton, zak, doos, dag, uur (lijst `EENHEDEN` in prijzen.ts én controle op `prijsitems.eenheid` in de database).
 - **Alle geldberekeningen via [src/lib/geld.ts](src/lib/geld.ts)** (hele centen, afronden half van nul af, gelijk aan Postgres `round()`). Bedragen naar de database als tekst via `centenNaarDecimaal`, nooit als JS-kommagetal. De database rekent de verkoopprijs van een prijsitem zelf uit (trigger `bereken_prijsitem`).
 - Prijslijst (`prijsgroepen`, `prijsitems`): codes `GG-NNN` (bijv. 01-101), automatisch. Groepen worden automatisch op volgorde van soort hernummerd en artikelcodes schuiven mee, dus **codes zijn niet vast**. Prijsitems zijn alleen leesbaar voor de eigenaar.
 - Offerte-, werkbon- en factuurregels verwijzen naar een prijsitem via `prijsitem_id` (uuid), **nooit via code of naam**, en kopiëren omschrijving, eenheid, prijs en btw op het moment van toevoegen.
@@ -33,6 +33,9 @@ De gebruiker is meestal geen programmeur. Leg stappen kort uit in gewone taal en
 - Factuurnummers doorlopend **zonder gaten**: `FA` + jaar + volgnummer (bijv. `FA2027001`). Nummer wordt pas toegekend bij opslaan, in de databasefunctie `factuur_opslaan`. Een opgeslagen factuur is niet te wijzigen (alleen betaalstatus). De **laatst gemaakte, nog niet betaalde** factuur kan worden verwijderd (`factuur_verwijderen`, nummer komt vrij); een **oudere** open factuur kan **vervallen** (`factuur_vervallen`, nummer blijft gebruikt). Verstuurde/betaalde facturen → creditfactuur (`factuur_crediteren`); de laatst gemaakte, nog niet terugbetaalde creditfactuur kan weg (`creditfactuur_verwijderen`).
 - Offertenummers `OF` + jaar + volgnummer, projectnummers jaar-volgnummer (bijv. `2027-001`).
 - Rollen: eigenaar en medewerker (medewerker ziet geen prijzen of facturen). Nu alleen eigenaar.
+- Betaalconditie per factuur (`facturen.betaalconditie`): `termijn` of `voor_aanvang`. Factuurmail via de eigen mailapp ([src/lib/factuurmail.ts](src/lib/factuurmail.ts)): `.eml`-concept met PDF voor Outlook, anders `mailto`. Geen externe maildienst.
+- Nacalculatie per project ([src/lib/nacalculatie.ts](src/lib/nacalculatie.ts)): alle registraties (open én gefactureerd) in een periode, alleen verkoopbedragen excl. btw.
+- Personeel: `medewerkers`, `verlofrechten` (per jaar, vakantie en atv) en `verlof`. Alleen goedgekeurd verlof gaat van het saldo af. Gewerkte uren komen op naam uit `registraties`.
 - Bewuste keuzes: geen timer, geen Google Agenda-koppeling, geen onderhoudsherinneringen, geen materiaalplanning per dag.
 
 ## Huisstijl

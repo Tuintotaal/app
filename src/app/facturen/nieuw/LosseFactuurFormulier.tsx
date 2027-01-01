@@ -6,12 +6,14 @@ import {
   factuurTotalen,
   regelsUitInvoer,
   resterend,
+  type Betaalconditie,
   type LosseRegelInvoer,
   type OfferteDeel,
 } from "@/lib/facturen";
 import { toonBedrag } from "@/lib/geld";
 import { EENHEDEN } from "@/lib/prijzen";
 import { losseFactuurOpslaan } from "../acties";
+import BetaalconditieKeuze from "../BetaalconditieKeuze";
 import FactuurTabel from "../FactuurTabel";
 
 const invoer =
@@ -33,15 +35,18 @@ export default function LosseFactuurFormulier({
   standaardBetreft,
   offerteDelen,
   vandaag,
+  betaaltermijn,
 }: {
   projectId: string | null;
   klantId: string | null;
   standaardBetreft: string;
   offerteDelen: OfferteDeel[];
   vandaag: string;
+  betaaltermijn: number;
 }) {
   const [datum, setDatum] = useState(vandaag);
   const [betreft, setBetreft] = useState(standaardBetreft);
+  const [betaalconditie, setBetaalconditie] = useState<Betaalconditie>("termijn");
   const [inclBtw, setInclBtw] = useState(false);
   const [regelInvoer, setRegelInvoer] = useState<LosseRegelInvoer[]>([nieuweRegel()]);
   const [fout, setFout] = useState<string | null>(null);
@@ -63,7 +68,7 @@ export default function LosseFactuurFormulier({
     if (!window.confirm(`Factuur definitief opslaan voor ${toonBedrag(totalen.incl)} incl. btw?\n\nDe factuur krijgt een vast nummer en kan daarna niet meer worden gewijzigd of verwijderd.`)) return;
     setFout(null);
     startTransition(async () => {
-      const resultaat = await losseFactuurOpslaan({ projectId, klantId, datum, betreft, inclBtw, regels: regelInvoer });
+      const resultaat = await losseFactuurOpslaan({ projectId, klantId, datum, betreft, betaalconditie, inclBtw, regels: regelInvoer });
       if (resultaat?.fout) setFout(resultaat.fout);
     });
   }
@@ -79,6 +84,7 @@ export default function LosseFactuurFormulier({
           Betreft
           <input value={betreft} onChange={(e) => setBetreft(e.target.value)} placeholder="Bijvoorbeeld: Startnota aanleg tuin" className={invoer} />
         </label>
+        <BetaalconditieKeuze waarde={betaalconditie} onKies={setBetaalconditie} betaaltermijn={betaaltermijn} />
       </section>
 
       <section className="flex flex-col gap-2 rounded-2xl border border-gray-200 bg-white p-4">

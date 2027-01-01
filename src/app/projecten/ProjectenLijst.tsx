@@ -5,22 +5,25 @@ import { useMemo, useState } from "react";
 import { SOORT_LABEL, type ProjectMetKlant, type ProjectStatus } from "@/lib/projecten";
 import FavorietKnop from "./FavorietKnop";
 
-type Filter = ProjectStatus | "alle" | "vandaag";
+type Filter = ProjectStatus | "alle" | "vandaag" | "werkbon";
 
 const FILTERS: { waarde: Filter; label: string }[] = [
   { waarde: "vandaag", label: "Vandaag" },
   { waarde: "lopend", label: "Lopend" },
   { waarde: "afgerond", label: "Afgerond" },
   { waarde: "alle", label: "Alle" },
+  { waarde: "werkbon", label: "Open werkbonnen" },
 ];
 
 // Zoekbare lijst van projecten; favorieten staan bovenaan.
 export default function ProjectenLijst({
   projecten,
   vandaagIds,
+  werkbonIds,
 }: {
   projecten: ProjectMetKlant[];
   vandaagIds: string[]; // projecten die vandaag in de agenda staan
+  werkbonIds: string[]; // projecten met nog niet gefactureerde registraties
 }) {
   const [zoek, setZoek] = useState("");
   const [filter, setFilter] = useState<Filter>(vandaagIds.length ? "vandaag" : "lopend");
@@ -29,7 +32,13 @@ export default function ProjectenLijst({
     const term = zoek.trim().toLowerCase();
     return projecten
       .filter((p) =>
-        filter === "alle" ? true : filter === "vandaag" ? vandaagIds.includes(p.id) : p.status === filter,
+        filter === "alle"
+          ? true
+          : filter === "vandaag"
+            ? vandaagIds.includes(p.id)
+            : filter === "werkbon"
+              ? werkbonIds.includes(p.id)
+              : p.status === filter,
       )
       .filter(
         (p) =>
@@ -39,7 +48,7 @@ export default function ProjectenLijst({
             .some((tekst) => tekst!.toLowerCase().includes(term)),
       )
       .sort((a, b) => Number(b.favoriet) - Number(a.favoriet));
-  }, [projecten, zoek, filter, vandaagIds]);
+  }, [projecten, zoek, filter, vandaagIds, werkbonIds]);
 
   return (
     <>
@@ -52,7 +61,7 @@ export default function ProjectenLijst({
           aria-label="Zoek project"
           className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-merk-licht focus:ring-2 focus:ring-merk-licht/30"
         />
-        <div className="mt-3 flex gap-2" role="group" aria-label="Filter op status">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter op status">
           {FILTERS.map((f) => (
             <button
               key={f.waarde}
@@ -77,13 +86,15 @@ export default function ProjectenLijst({
             ? "Nog geen projecten. Maak je eerste project aan."
             : filter === "vandaag"
               ? "Vandaag staat er geen project in de agenda."
-              : "Geen project gevonden."}
+              : filter === "werkbon" && !zoek.trim()
+                ? "Er zijn geen projecten met een open werkbon."
+                : "Geen project gevonden."}
         </p>
       ) : (
         <ul className="divide-y divide-gray-100">
           {gevonden.map((p) => (
             <li key={p.id} className="flex items-center pr-2">
-              <Link href={`/projecten/${p.id}`} className="min-w-0 flex-1 px-5 py-3 hover:bg-merk-zacht">
+              <Link href={filter === "werkbon" ? `/projecten/${p.id}/werkbon` : `/projecten/${p.id}`} className="min-w-0 flex-1 px-5 py-3 hover:bg-merk-zacht">
                 <p className="flex items-center gap-2">
                   <span className="truncate font-semibold text-gray-900">{p.naam}</span>
                   {p.status === "afgerond" && (

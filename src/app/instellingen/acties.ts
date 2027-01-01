@@ -19,6 +19,7 @@ const TEKSTVELDEN = [
   "iban",
   "offerte_inleiding",
   "offerte_afsluiting",
+  "factuur_mailtekst",
 ] as const;
 
 export async function bedrijfOpslaan(_vorige: FormulierStatus, formulier: FormData): Promise<FormulierStatus> {

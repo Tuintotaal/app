@@ -10,6 +10,7 @@ import {
   regelVoorOfferte,
   resterend,
   sorteerOpBlok,
+  type Betaalconditie,
   type FactuurRegel,
   type LosseRegelInvoer,
   type OfferteDeel,
@@ -39,6 +40,8 @@ function naarDatabase(regels: FactuurRegel[]) {
   }));
 }
 
+const leesConditie = (c: unknown): Betaalconditie => (c === "voor_aanvang" ? "voor_aanvang" : "termijn");
+
 function vertaalFout(bericht: string): string {
   if (bericht.includes("intussen gewijzigd")) return "Een deel van de werkbon is intussen gewijzigd of al gefactureerd. Laad de pagina opnieuw.";
   if (bericht.includes("rechten")) return "Je hebt geen rechten om facturen te maken.";
@@ -48,6 +51,7 @@ function vertaalFout(bericht: string): string {
 export type WerkbonFactuurInvoer = {
   datum: string;
   betreft: string;
+  betaalconditie: Betaalconditie;
   registratieIds: string[]; // op de factuur (onderhoud/meerwerk) én af te sluiten (aanleg)
   offerteBedragen: { offerte_id: string; btw: number; bedrag: string }[];
 };
@@ -88,6 +92,7 @@ export async function factuurUitWerkbon(projectId: string, invoer: WerkbonFactuu
       datum: invoer.datum,
       vervaldatum: plusDagen(invoer.datum, concept.betaaltermijn),
       betreft: invoer.betreft.trim() || concept.project.naam,
+      betaalconditie: leesConditie(invoer.betaalconditie),
     },
     p_regels: naarDatabase(regels),
     p_registratie_ids: [...gekozen],
@@ -106,6 +111,7 @@ export type LosseFactuurInvoer = {
   klantId: string | null;
   datum: string;
   betreft: string;
+  betaalconditie: Betaalconditie;
   inclBtw: boolean;
   regels: LosseRegelInvoer[];
 };
@@ -151,6 +157,7 @@ export async function losseFactuurOpslaan(invoer: LosseFactuurInvoer): Promise<R
       datum: invoer.datum,
       vervaldatum: plusDagen(invoer.datum, betaaltermijn),
       betreft: invoer.betreft.trim(),
+      betaalconditie: leesConditie(invoer.betaalconditie),
     },
     p_regels: naarDatabase(regels),
     p_registratie_ids: [],
