@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { toonDatum } from "@/lib/datum";
-import { berekenSaldo, toonUren, VERLOF_LABEL, VERLOF_STATUS, werkdagen, type Verlof, type VerlofSoort } from "@/lib/verlof";
+import { dagenTussen, toonDatum } from "@/lib/datum";
+import { berekenSaldo, berekenVerlof, toonUren, VERLOF_LABEL, VERLOF_STATUS, werkdagen, type Verlof, type VerlofSoort } from "@/lib/verlof";
 import { medewerkerToevoegen, rechtenOpslaan, verlofStatusZetten, verlofToevoegen, verlofVerwijderen, type Resultaat } from "./acties";
 
 const invoer = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:border-merk-licht focus:ring-2 focus:ring-merk-licht/30";
@@ -42,7 +42,7 @@ export default function MedewerkerKaart({
   vandaag: string;
   recht: { vakantie: number; atv: number } | null;
   verlof: Verlof[];
-  gewerkt: number;
+  gewerkt: { dit: number; vorig: number };
 }) {
   const { bezig, fout, voerUit } = useActie();
   const [open, setOpen] = useState<"rechten" | "verlof" | null>(recht ? null : "rechten");
@@ -51,7 +51,10 @@ export default function MedewerkerKaart({
     <section className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-xl font-semibold text-merk-donker">{medewerker.naam}</h2>
-        <p className="text-sm text-gray-600">Gewerkt in {jaar}: <strong>{toonUren(gewerkt)} uur</strong></p>
+        <p className="text-right text-sm text-gray-600">
+          Gewerkt in {jaar}: <strong>{toonUren(gewerkt.dit)} uur</strong>
+          <span className="block text-xs text-gray-500">In {jaar - 1}: {toonUren(gewerkt.vorig)} uur</span>
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -85,6 +88,10 @@ export default function MedewerkerKaart({
                 <span>
                   <span className="block font-medium">{VERLOF_LABEL[v.soort]} · {toonUren(v.minuten)} uur</span>
                   <span className="text-gray-500">{v.van === v.tot ? toonDatum(v.van) : `${toonDatum(v.van)} t/m ${toonDatum(v.tot)}`}</span>
+                  <span className="block text-gray-500">{werkdagen(v.van, v.tot)} werkdagen in deze periode</span>
+                  {v.minuten > werkdagen(v.van, v.tot) * 8 * 60 && (
+                    <span className="mt-1 block text-amber-800">Let op: dit is meer dan 8 uur per werkdag. Is het weekend meegeteld? Verwijder dit verlof en voer het opnieuw in.</span>
+                  )}
                   {v.notitie && <span className="block text-gray-500">{v.notitie}</span>}
                 </span>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${VERLOF_STATUS[v.status].kleur}`}>{VERLOF_STATUS[v.status].label}</span>
@@ -138,15 +145,18 @@ function VerlofFormulier({ medewerkerId, standaardDatum, onKlaar }: { medewerker
   const [soort, setSoort] = useState<VerlofSoort>("vakantie");
   const [van, setVan] = useState(standaardDatum);
   const [tot, setTot] = useState(standaardDatum);
-  const [eigenUren, setEigenUren] = useState<string | null>(null); // null = voorstel van 8 uur per werkdag
+  const [urenPerDag, setUrenPerDag] = useState("8");
+  const [feestdagen, setFeestdagen] = useState("0");
   const [goedgekeurd, setGoedgekeurd] = useState(false);
   const [notitie, setNotitie] = useState("");
-  const uren = eigenUren ?? (van && tot && van <= tot && van.slice(0, 4) === tot.slice(0, 4) ? String(werkdagen(van, tot) * 8) : "");
+  const geldig = Boolean(van && tot && van <= tot && van.slice(0, 4) === tot.slice(0, 4));
+  const verlof = geldig ? berekenVerlof(van, tot, urenPerDag, Number(feestdagen || 0)) : null;
+  const weekend = geldig ? dagenTussen(van, tot) + 1 - werkdagen(van, tot) : 0;
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        voerUit(() => verlofToevoegen({ medewerkerId, soort, van, tot, uren, goedgekeurd, notitie }), onKlaar);
+        voerUit(() => verlofToevoegen({ medewerkerId, soort, van, tot, urenPerDag, feestdagen: Number(feestdagen || 0), goedgekeurd, notitie }), onKlaar);
       }}
       className="flex flex-col gap-3 rounded-xl bg-gray-50 p-3"
     >
@@ -163,8 +173,23 @@ function VerlofFormulier({ medewerkerId, standaardDatum, onKlaar }: { medewerker
         </Veld>
         <Veld label="Tot en met"><input type="date" required value={tot} onChange={(e) => setTot(e.target.value)} className={invoer} /></Veld>
       </div>
-      <Veld label="Aantal uren"><input inputMode="decimal" required value={uren} onChange={(e) => setEigenUren(e.target.value)} className={invoer} /></Veld>
-      <p className="text-xs text-gray-500">Voorstel: 8 uur per werkdag (ma t/m vr). Pas het aan bij een halve dag, kortere werkweek of feestdag.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Veld label="Uren per werkdag"><input inputMode="decimal" required value={urenPerDag} onChange={(e) => setUrenPerDag(e.target.value)} className={invoer} /></Veld>
+        <Veld label="Feestdagen (ma-vr)"><input inputMode="numeric" value={feestdagen} onChange={(e) => setFeestdagen(e.target.value)} className={invoer} /></Veld>
+      </div>
+      {verlof && (
+        <p className={`rounded-lg px-3 py-2 text-sm ${verlof.fout === null ? "bg-merk-zacht text-merk-donker" : "bg-amber-50 text-amber-800"}`}>
+          {verlof.fout === null ? (
+            <>
+              {verlof.dagen} {verlof.dagen === 1 ? "werkdag" : "werkdagen"} × {urenPerDag} uur = <strong>{toonUren(verlof.minuten)} uur</strong> verlof.
+              {weekend > 0 && ` Zaterdag en zondag (${weekend} ${weekend === 1 ? "dag" : "dagen"}) tellen niet mee.`}
+            </>
+          ) : (
+            verlof.fout
+          )}
+        </p>
+      )}
+      <p className="text-xs text-gray-500">Halve dag vrij? Vul dan 4 uur per werkdag in. Valt er een feestdag op een werkdag in deze periode, vul dan in hoeveel; die gaan er ook niet af.</p>
       <Veld label="Notitie (mag leeg)"><input value={notitie} onChange={(e) => setNotitie(e.target.value)} className={invoer} /></Veld>
       <label className="flex items-center gap-3 text-sm font-medium">
         <input type="checkbox" checked={goedgekeurd} onChange={(e) => setGoedgekeurd(e.target.checked)} className="h-5 w-5 accent-merk-donker" />
@@ -190,7 +215,7 @@ export function MedewerkerToevoegen({ leeg }: { leeg: boolean }) {
       <Veld label={leeg ? "Voeg je eerste medewerker toe" : "Medewerker toevoegen"}>
         <input required value={naam} onChange={(e) => setNaam(e.target.value)} autoComplete="off" placeholder="Naam" className={invoer} />
       </Veld>
-      <p className="text-xs text-gray-500">Gebruik dezelfde naam als bij de werkuren. Dan telt de app de gewerkte uren vanzelf op.</p>
+      <p className="text-xs text-gray-500">Gebruik dezelfde naam als bij de werkuren (alleen de voornaam mag ook). Dan telt de app de gewerkte uren vanzelf op.</p>
       {fout && <Fout tekst={fout} />}
       <button type="submit" disabled={bezig} className={hoofdknop}>{bezig ? "Opslaan…" : "Toevoegen"}</button>
     </form>

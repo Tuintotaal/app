@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isIsoDatum } from "@/lib/datum";
-import { leesVerlofUren, VERLOF_STATUS, type VerlofStatus } from "@/lib/verlof";
+import { berekenVerlof, leesVerlofUren, VERLOF_STATUS, type VerlofStatus } from "@/lib/verlof";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
 
 export type Resultaat = { fout?: string };
@@ -52,7 +52,8 @@ export type VerlofInvoer = {
   soort: string;
   van: string;
   tot: string;
-  uren: string;
+  urenPerDag: string;
+  feestdagen: number;
   goedgekeurd: boolean;
   notitie: string;
 };
@@ -64,14 +65,14 @@ export async function verlofToevoegen(v: VerlofInvoer): Promise<Resultaat> {
   if (!isIsoDatum(v.van) || !isIsoDatum(v.tot)) return { fout: "Vul een geldige begin- en einddatum in." };
   if (v.tot < v.van) return { fout: "De einddatum ligt vóór de begindatum." };
   if (v.van.slice(0, 4) !== v.tot.slice(0, 4)) return { fout: "Dit verlof loopt over de jaarwisseling. Voer het per jaar apart in, zodat het van het juiste jaar af gaat." };
-  const minuten = leesVerlofUren(v.uren);
-  if (!minuten) return { fout: "Vul het aantal uren in op hele kwartieren, bijvoorbeeld 8 of 7,5." };
+  const verlof = berekenVerlof(v.van, v.tot, v.urenPerDag, v.feestdagen);
+  if (verlof.fout !== null) return { fout: verlof.fout };
   const { error } = await supabase.from("verlof").insert({
     medewerker_id: v.medewerkerId,
     soort: v.soort,
     van: v.van,
     tot: v.tot,
-    minuten,
+    minuten: verlof.minuten,
     status: v.goedgekeurd ? "goedgekeurd" : "aangevraagd",
     notitie: v.notitie.trim() || null,
   });

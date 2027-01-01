@@ -36,7 +36,7 @@ De gebruiker is meestal geen programmeur. Leg stappen kort uit in gewone taal en
 - Betaalconditie per factuur (`facturen.betaalconditie`): `termijn` of `voor_aanvang`. Factuurmail via de eigen mailapp ([src/lib/factuurmail.ts](src/lib/factuurmail.ts)): `.eml`-concept met PDF voor Outlook op de computer, deelmenu met PDF op de telefoon; bewust geen `mailto` (opent Gmail en kan geen bijlage mee).
 - PDF delen op de telefoon ([src/components/DeelOpTelefoon.tsx](src/components/DeelOpTelefoon.tsx)): PDF vooraf maken, `navigator.share()` direct bij de tik. Samsung Internet weigert dit; app via Chrome installeren. Geen externe maildienst.
 - Nacalculatie per project ([src/lib/nacalculatie.ts](src/lib/nacalculatie.ts)): alle registraties (open én gefactureerd) in een periode, alleen verkoopbedragen excl. btw.
-- Personeel: `medewerkers`, `verlofrechten` (per jaar, vakantie en atv) en `verlof`. Alleen goedgekeurd verlof gaat van het saldo af. Gewerkte uren komen op naam uit `registraties`.
+- Personeel: `medewerkers`, `verlofrechten` (per jaar, vakantie en atv) en `verlof`. Alleen goedgekeurd verlof gaat van het saldo af. Verlof = werkdagen (ma-vr) min feestdagen × uren per dag, nooit het weekend (`berekenVerlof`). Gewerkte uren komen op naam uit `registraties` (`zoekMedewerker`: ook alleen de voornaam).
 - Bewuste keuzes: geen timer, geen Google Agenda-koppeling, geen onderhoudsherinneringen, geen materiaalplanning per dag.
 
 ## Huisstijl

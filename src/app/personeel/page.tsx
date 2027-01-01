@@ -5,7 +5,7 @@ import PaginaKop from "@/components/PaginaKop";
 import { vandaagIso } from "@/lib/datum";
 import { haalAlles } from "@/lib/supabase/haalAlles";
 import { maakSupabaseServerClient } from "@/lib/supabase/server";
-import type { Verlof } from "@/lib/verlof";
+import { toonUren, zoekMedewerker, type Verlof } from "@/lib/verlof";
 import MedewerkerKaart, { MedewerkerToevoegen } from "./MedewerkerKaart";
 
 export const metadata: Metadata = { title: "Personeel" };
@@ -25,16 +25,28 @@ export default async function PersoneelPagina({ searchParams }: PageProps<"/pers
     haalAlles<Verlof>((a, b) =>
       supabase.from("verlof").select("id, medewerker_id, soort, van, tot, minuten, status, notitie").gte("van", begin).lte("van", eind).order("van", { ascending: false }).order("id").range(a, b),
     ),
-    haalAlles<{ medewerker_naam: string; minuten: number | null }>((a, b) =>
-      supabase.from("registraties").select("medewerker_naam, minuten").eq("soort", "werkuren").not("medewerker_naam", "is", null).gte("datum", begin).lte("datum", eind).order("id").range(a, b),
+    haalAlles<{ datum: string; medewerker_naam: string | null; minuten: number | null }>((a, b) =>
+      supabase.from("registraties").select("datum, medewerker_naam, minuten").eq("soort", "werkuren").gte("datum", `${jaar - 1}-01-01`).lte("datum", eind).order("id").range(a, b),
     ),
   ]);
   const mislukt = Boolean(error || rechtenFout || verlof.fout || gewerkt.fout);
 
-  // Gewerkte uren komen van de werkbonnen, op naam.
-  const sleutel = (naam: string) => naam.trim().toLowerCase();
-  const perNaam = new Map<string, number>();
-  for (const r of gewerkt.rijen) perNaam.set(sleutel(r.medewerker_naam), (perNaam.get(sleutel(r.medewerker_naam)) ?? 0) + (r.minuten ?? 0));
+  // Gewerkte uren komen van de werkbonnen, op naam. Wat bij niemand past, wordt onderaan genoemd.
+  const gewerktPer = new Map<string, { dit: number; vorig: number }>();
+  const losseUren = new Map<string, number>();
+  for (const r of gewerkt.rijen) {
+    const naam = r.medewerker_naam?.trim() ?? "";
+    const minuten = r.minuten ?? 0;
+    const wie = zoekMedewerker(naam, medewerkers ?? []);
+    const ditJaar = r.datum >= begin;
+    if (wie) {
+      const som = gewerktPer.get(wie.id) ?? { dit: 0, vorig: 0 };
+      som[ditJaar ? "dit" : "vorig"] += minuten;
+      gewerktPer.set(wie.id, som);
+    } else if (ditJaar) {
+      losseUren.set(naam || "Zonder naam", (losseUren.get(naam || "Zonder naam") ?? 0) + minuten);
+    }
+  }
 
   const navKnop = "rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white hover:text-merk-donker";
   return (
@@ -62,10 +74,24 @@ export default async function PersoneelPagina({ searchParams }: PageProps<"/pers
                   vandaag={vandaag}
                   recht={recht ? { vakantie: recht.vakantie_minuten, atv: recht.atv_minuten } : null}
                   verlof={verlof.rijen.filter((v) => v.medewerker_id === m.id)}
-                  gewerkt={perNaam.get(sleutel(m.naam)) ?? 0}
+                  gewerkt={gewerktPer.get(m.id) ?? { dit: 0, vorig: 0 }}
                 />
               );
             })}
+            {losseUren.size > 0 && (
+              <section className="rounded-2xl border border-gray-200 bg-white p-4 text-sm">
+                <h2 className="font-semibold text-merk-donker">Gewerkte uren van anderen in {jaar}</h2>
+                <ul className="mt-2 flex flex-col gap-1">
+                  {[...losseUren].map(([naam, minuten]) => (
+                    <li key={naam} className="flex justify-between gap-3">
+                      <span>{naam}</span>
+                      <strong>{toonUren(minuten)} uur</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-gray-500">Deze namen staan niet bij personeel. Horen uren bij een medewerker? Zet dan op de werkbon de naam van die medewerker.</p>
+              </section>
+            )}
             <MedewerkerToevoegen leeg={!medewerkers?.length} />
           </>
         )}

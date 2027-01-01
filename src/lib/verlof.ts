@@ -45,6 +45,43 @@ export function werkdagen(van: string, tot: string): number {
   return aantal;
 }
 
+// Hoeveel verlof er van het saldo af gaat: alleen werkdagen, min de feestdagen, keer de uren per dag.
+// Zaterdag en zondag tellen nooit mee.
+export function berekenVerlof(
+  van: string,
+  tot: string,
+  urenPerDag: string,
+  feestdagen: number,
+): { dagen: number; minuten: number; fout: null } | { fout: string } {
+  const perDag = leesVerlofUren(urenPerDag);
+  if (!perDag || perDag > 12 * 60) return { fout: "Vul de uren per werkdag in op hele kwartieren, bijvoorbeeld 8 of 7,5." };
+  const werk = werkdagen(van, tot);
+  if (werk === 0) return { fout: "In deze periode zitten geen werkdagen (maandag t/m vrijdag)." };
+  if (!Number.isInteger(feestdagen) || feestdagen < 0) return { fout: "Vul een geldig aantal feestdagen in." };
+  if (feestdagen >= werk) return { fout: "Er blijven geen werkdagen over. Controleer het aantal feestdagen." };
+  const dagen = werk - feestdagen;
+  return { dagen, minuten: dagen * perDag, fout: null };
+}
+
+const GEEN_NAAM = ["medewerker", "werknemer", "personeel"];
+const woorden = (naam: string) => naam.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !GEEN_NAAM.includes(w));
+
+// Bij welke medewerker horen uren op deze naam? Eerst precies dezelfde naam; anders dezelfde voornaam,
+// waarbij de ene naam korter mag zijn ("Luc" en "Luc Jansen"), maar alleen als er dan één medewerker past.
+// Twee personen in één naam ("Mark en Luc") horen bij niemand.
+export function zoekMedewerker<T extends { naam: string }>(naam: string, medewerkers: T[]): T | null {
+  const w = woorden(naam);
+  if (w.length === 0) return null;
+  const precies = medewerkers.find((m) => woorden(m.naam).join(" ") === w.join(" "));
+  if (precies) return precies;
+  if (/\sen\s|[&+,/]/i.test(naam)) return null;
+  const past = medewerkers.filter((m) => {
+    const mw = woorden(m.naam);
+    return mw[0] === w[0] && (mw.every((x) => w.includes(x)) || w.every((x) => mw.includes(x)));
+  });
+  return past.length === 1 ? past[0] : null;
+}
+
 // Wat er over is: recht min goedgekeurd. Aangevraagd telt nog niet mee, maar wordt wel getoond.
 export function berekenSaldo(recht: number, verlof: Verlof[], soort: VerlofSoort) {
   const som = (status: VerlofStatus) =>
