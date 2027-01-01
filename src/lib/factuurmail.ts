@@ -3,8 +3,9 @@
 import type { Betaalconditie } from "./facturen";
 import { toonDatum } from "./datum";
 import { toonBedrag, type Centen } from "./geld";
+import { AFZENDER_EMAIL, AFZENDER_NAAM } from "./huisstijl";
 
-export const STANDAARD_MAILTEKST = `Beste {klant},
+const BEGIN = `Beste {klant},
 
 In de bijlage vindt u {soort} {nummer} van {datum}.
 
@@ -14,7 +15,19 @@ Heeft u vragen, neem dan gerust contact met ons op.
 
 Met vriendelijke groet,
 
-{bedrijf}`;
+`;
+
+export const STANDAARD_MAILTEKST = `${BEGIN}{naam}
+{bedrijf}
+{adres}
+{email}
+{telefoon}`;
+
+// De tekst die bij Bedrijf is ingesteld. Leeg, of ongewijzigd de eerdere standaardtekst: de standaardtekst van nu.
+export function mailtekst(eigen: string | null): string {
+  const tekst = eigen?.replace(/\r\n/g, "\n").trim();
+  return !tekst || tekst === `${BEGIN}{bedrijf}` ? STANDAARD_MAILTEKST : tekst;
+}
 
 export type MailGegevens = {
   isCredit: boolean;
@@ -25,6 +38,9 @@ export type MailGegevens = {
   totaalIncl: Centen;
   klantNaam: string;
   bedrijfNaam: string;
+  bedrijfAdres: string | null;
+  bedrijfEmail: string | null;
+  bedrijfTelefoon: string | null;
   iban: string | null;
 };
 
@@ -43,10 +59,16 @@ export function maakMail(g: MailGegevens, eigenTekst: string | null): { onderwer
     datum: toonDatum(g.datum),
     bedrag: toonBedrag(g.totaalIncl),
     betaling: g.isCredit ? `Het bedrag van ${toonBedrag(-g.totaalIncl)} wordt met u verrekend of aan u terugbetaald.` : betaalzin(g),
+    naam: AFZENDER_NAAM,
     bedrijf: g.bedrijfNaam,
+    adres: g.bedrijfAdres ?? "",
+    email: g.bedrijfEmail || AFZENDER_EMAIL,
+    telefoon: g.bedrijfTelefoon ?? "",
   };
-  const tekst = (eigenTekst?.trim() || STANDAARD_MAILTEKST)
-    .replace(/\r\n/g, "\n")
+  const tekst = mailtekst(eigenTekst)
+    .split("\n")
+    .filter((regel) => invullen[/^\{(\w+)\}$/.exec(regel.trim())?.[1] ?? ""] !== "") // geen lege regel voor een ontbrekend gegeven
+    .join("\n")
     .replace(/\{(\w+)\}/g, (heel, naam: string) => invullen[naam] ?? heel);
   return { onderwerp: `${g.isCredit ? "Creditfactuur" : "Factuur"} ${g.factuurnummer} van ${g.bedrijfNaam}`, tekst };
 }
@@ -88,6 +110,7 @@ export function maakEml(aan: string, mail: { onderwerp: string; tekst: string },
   const ascii = bestandsnaam.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/["\\]/g, "");
   const naam = encodeURIComponent(bestandsnaam).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return [
+    `From: ${kopregel(AFZENDER_NAAM)} <${AFZENDER_EMAIL}>`,
     `To: ${schoon(aan)}`,
     `Subject: ${kopregel(schoon(mail.onderwerp))}`,
     "X-Unsent: 1",

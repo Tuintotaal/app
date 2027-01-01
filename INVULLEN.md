@@ -7,6 +7,7 @@ Deze app is een kopie met **tijdelijke waarden**. Vul onderstaande punten in voo
 | Wat | Waar | Nu (tijdelijk) |
 |---|---|---|
 | Bedrijfsnaam (app-naam, tabblad, PDF's, back-up) | `src/lib/huisstijl.ts` → `BEDRIJFSNAAM` | `[Bedrijfsnaam]` |
+| Afzender factuurmail (naam en e-mailadres) | `src/lib/huisstijl.ts` → `AFZENDER_NAAM`, `AFZENDER_EMAIL` | `[Naam]`, `[E-mailadres]` |
 | Kleuren (app, PDF's, telefoonbalk) | `src/lib/huisstijl.ts` → `KLEUR_DONKER`, `KLEUR_LICHT`, `KLEUR_ZACHT` | grijsblauw `#3F4A5A`, `#7A8BA0`, `#F1F3F6` |
 | Dezelfde kleuren voor de schermen | `src/app/globals.css` → `--color-merk-donker`, `--color-merk-licht`, `--color-merk-zacht` | zelfde grijsblauw |
 | Logo | `assets/logo-origineel.png` vervangen (vierkant, liefst transparante achtergrond), daarna `node scripts/maak-iconen.mjs` | grijs vlak met "LOGO" |

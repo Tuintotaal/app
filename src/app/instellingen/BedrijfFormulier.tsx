@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { STANDAARD_MAILTEKST } from "@/lib/factuurmail";
+import { mailtekst } from "@/lib/factuurmail";
 import { bedrijfOpslaan, type FormulierStatus } from "./acties";
 
 export type Bedrijf = {
@@ -105,11 +105,11 @@ export default function BedrijfFormulier({ bedrijf, uurtarieven }: { bedrijf: Be
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-lg font-semibold text-merk-donker">Mail bij een factuur</legend>
         <p className="text-sm text-gray-500">
-          De app vult dit zelf in: {"{klant}, {nummer}, {datum}, {bedrag}, {betaling}, {soort} en {bedrijf}"}. Maak het vak leeg om de standaardtekst terug te krijgen.
+          De app vult dit zelf in: {"{klant}, {nummer}, {datum}, {bedrag}, {betaling}, {soort}, {naam}, {bedrijf}, {adres}, {email} en {telefoon}"}. Maak het vak leeg om de standaardtekst terug te krijgen.
         </p>
         <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
           Tekst
-          <textarea name="factuur_mailtekst" rows={12} defaultValue={bedrijf.factuur_mailtekst || STANDAARD_MAILTEKST} className={invoer} />
+          <textarea name="factuur_mailtekst" rows={16} defaultValue={mailtekst(bedrijf.factuur_mailtekst)} className={invoer} />
         </label>
       </fieldset>
 

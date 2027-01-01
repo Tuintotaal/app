@@ -2,11 +2,11 @@
 
 import { useState, useSyncExternalStore } from "react";
 
-const geenAbonnement = () => () => {};
+export const geenAbonnement = () => () => {};
 
 // Kan dit apparaat een PDF delen (mail, WhatsApp)? Meestal alleen op telefoons.
 let kanDelenUitkomst: boolean | null = null;
-function kanBestandDelen(): boolean {
+export function kanBestandDelen(): boolean {
   if (kanDelenUitkomst === null) {
     try {
       const test = new File([""], "test.pdf", { type: "application/pdf" });
