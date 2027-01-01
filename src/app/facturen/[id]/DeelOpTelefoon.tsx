@@ -8,9 +8,24 @@ import { AFZENDER_EMAIL } from "@/lib/huisstijl";
 // een telefoon opent het deelmenu alleen als navigator.share() direct bij de tik wordt aangeroepen,
 // dus daar mag geen wachttijd (await) voor staan.
 
-type Stand = { fase: "maken" } | { fase: "mislukt"; reden: string } | { fase: "klaar"; bestand: File; url: string; blokkade: string | null };
+type Stand = { fase: "maken" } | { fase: "mislukt"; reden: string } | { fase: "klaar"; bestand: File; kort: File; url: string; blokkade: string | null };
 
 const foutnaam = (e: unknown) => (e instanceof Error || e instanceof DOMException ? e.name : "onbekende fout");
+
+// Browsers zeggen bij een weigering niet waarom. Dit laat zien wat er aan de hand was (zonder klantgegevens).
+function technisch(e: unknown, data: ShareData, actief: boolean | undefined, simpel: boolean): string {
+  const ja = (x: boolean | undefined) => (x === undefined ? "onbekend" : x ? "ja" : "nee");
+  return [
+    `${foutnaam(e)}: ${e instanceof Error || e instanceof DOMException ? e.message : ""}`,
+    `manier: ${simpel ? "alleen PDF" : "PDF met tekst"}`,
+    `https: ${ja(window.isSecureContext)}`,
+    `tik herkend: ${ja(actief)}`,
+    `mag delen: ${ja(navigator.canShare(data))}`,
+    `grootte: ${Math.round((data.files?.[0]?.size ?? 0) / 1024)} kB`,
+    `als app geopend: ${ja(window.matchMedia?.("(display-mode: standalone)").matches)}`,
+    navigator.userAgent,
+  ].join(" | ");
+}
 
 // Waarom delen hier niet kan, of null als het wel kan.
 function waaromNietDelen(bestand: File): string | null {
@@ -35,6 +50,8 @@ export default function DeelOpTelefoon({
 }) {
   const [stand, setStand] = useState<Stand>({ fase: "maken" });
   const [poging, setPoging] = useState(0);
+  const [simpel, setSimpel] = useState(false); // na een weigering: alleen de PDF, met een korte bestandsnaam
+  const [details, setDetails] = useState<string | null>(null);
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
 
   useEffect(() => {
@@ -44,8 +61,9 @@ export default function DeelOpTelefoon({
       .then((blob) => {
         if (gestopt) return;
         const bestand = new File([blob], bestandsnaam, { type: "application/pdf" });
+        const kort = new File([blob], `${bestandsnaam.replace(/\.pdf$/, "").split(" - ")[0].replace(/[^A-Za-z0-9]+/g, "-")}.pdf`, { type: "application/pdf" });
         url = URL.createObjectURL(bestand);
-        setStand({ fase: "klaar", bestand, url, blokkade: waaromNietDelen(bestand) });
+        setStand({ fase: "klaar", bestand, kort, url, blokkade: waaromNietDelen(bestand) });
       })
       .catch((e) => {
         if (!gestopt) setStand({ fase: "mislukt", reden: foutnaam(e) });
@@ -57,22 +75,33 @@ export default function DeelOpTelefoon({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- een opgeslagen factuur verandert niet; alleen opnieuw na een mislukte poging
   }, [poging]);
 
-  function delen(bestand: File) {
-    // Direct bij de tik: hier niets vóór zetten.
-    navigator.share({ files: [bestand], title: mail.onderwerp, text: mail.tekst }).then(
-      () => setMelding(null),
+  function delen(stand: { bestand: File; kort: File }) {
+    const data: ShareData = simpel ? { files: [stand.kort] } : { files: [stand.bestand], title: mail.onderwerp, text: mail.tekst };
+    const actief = navigator.userActivation?.isActive;
+    // Direct bij de tik: hier geen wachttijd (await) vóór zetten.
+    navigator.share(data).then(
+      () => {
+        setMelding(null);
+        setDetails(null);
+      },
       (e) => {
-        const naam = foutnaam(e);
-        if (naam === "AbortError") return; // zelf gesloten
-        setMelding({ tekst: `Delen is niet gelukt (${naam}). Open of download de PDF hieronder en voeg hem zelf toe in Outlook.`, fout: true });
+        if (foutnaam(e) === "AbortError") return; // zelf gesloten
+        setDetails(technisch(e, data, actief, simpel));
+        setSimpel(true);
+        setMelding({
+          tekst: simpel
+            ? "Delen lukt op deze telefoon niet. Tik op ‘PDF openen’ en deel de PDF vanuit dat scherm, of download hem en voeg hem zelf toe in Outlook."
+            : "De telefoon weigerde het delen. Tik nog een keer op Delen: de app probeert het dan met alleen de PDF.",
+          fout: true,
+        });
       },
     );
   }
 
-  function kopieer(adres: string) {
-    const mislukt = () => setMelding({ tekst: `Kopiëren is niet gelukt. Het adres is: ${adres}`, fout: true });
+  function kopieer(tekst: string, gelukt: string) {
+    const mislukt = () => setMelding({ tekst: `Kopiëren is niet gelukt. Neem dit zelf over: ${tekst}`, fout: true });
     if (!navigator.clipboard) return mislukt();
-    navigator.clipboard.writeText(adres).then(() => setMelding({ tekst: "Adres gekopieerd. Plak het in Outlook bij ‘Aan’." }), mislukt);
+    navigator.clipboard.writeText(tekst).then(() => setMelding({ tekst: gelukt }), mislukt);
   }
 
   const grijs = "rounded-lg border border-merk-licht px-3 py-2 text-sm font-semibold text-merk-donker hover:bg-merk-zacht";
@@ -104,25 +133,29 @@ export default function DeelOpTelefoon({
           <button
             type="button"
             disabled={!klaar}
-            onClick={() => klaar && delen(klaar.bestand)}
+            onClick={() => klaar && delen(klaar)}
             className="rounded-lg bg-merk-donker px-4 py-3 font-semibold text-white hover:bg-merk-licht disabled:opacity-50"
           >
             {klaar ? "Delen" : "PDF wordt klaargezet…"}
           </button>
-          <p className="text-xs text-gray-500">Kies in het deelmenu Outlook. De PDF en de tekst gaan mee. Verstuur vanaf {AFZENDER_EMAIL}.</p>
+          <p className="text-xs text-gray-500">Kies in het deelmenu Outlook. {simpel ? "Alleen de PDF gaat mee; de mailtekst kun je kopiëren en plakken." : "De PDF en de tekst gaan mee."} Verstuur vanaf {AFZENDER_EMAIL}.</p>
         </>
       )}
       {email && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
           <span>Aan: <strong className="break-all">{email}</strong></span>
-          <button type="button" onClick={() => kopieer(email)} className={grijs}>Adres kopiëren</button>
+          <button type="button" onClick={() => kopieer(email, "Adres gekopieerd. Plak het in Outlook bij ‘Aan’.")} className={grijs}>Adres kopiëren</button>
         </div>
+      )}
+      {simpel && (
+        <button type="button" onClick={() => kopieer(mail.tekst, "Mailtekst gekopieerd. Plak hem in Outlook in het bericht.")} className={grijs}>Mailtekst kopiëren</button>
       )}
       {melding && (
         <p role={melding.fout ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${melding.fout ? "bg-red-50 text-red-700" : "bg-merk-zacht text-merk-donker"}`}>
           {melding.tekst}
         </p>
       )}
+      {details && <p className="rounded-lg bg-gray-50 p-2 text-xs break-words text-gray-500">Technische gegevens (maak hier een schermfoto van): {details}</p>}
       {klaar && (
         <div className="flex flex-wrap gap-2">
           <a href={klaar.url} target="_blank" rel="noopener" className={grijs}>PDF openen</a>
