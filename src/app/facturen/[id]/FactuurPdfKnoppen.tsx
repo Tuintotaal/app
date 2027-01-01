@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import PdfKnoppen, { bewaarBestand, geenAbonnement, kanBestandDelen, logoBreedUrl } from "@/components/PdfKnoppen";
 import { AFZENDER_EMAIL } from "@/lib/huisstijl";
-import { maakEml, mailtoLink } from "@/lib/factuurmail";
+import { maakEml } from "@/lib/factuurmail";
 import type { FactuurPdfGegevens } from "./FactuurPdf";
 
 const isTelefoon = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -24,7 +24,7 @@ export default function FactuurPdfKnoppen({
 }) {
   const telefoon = useSyncExternalStore(geenAbonnement, isTelefoon, () => true);
   const kanDelen = useSyncExternalStore(geenAbonnement, kanBestandDelen, () => false);
-  const klaarstaand = useRef<File | null>(null);
+  const klaarstaand = useRef<Promise<File> | null>(null);
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
 
@@ -32,6 +32,25 @@ export default function FactuurPdfKnoppen({
     const [{ pdf }, { default: FactuurPdf }] = await Promise.all([import("@react-pdf/renderer"), import("./FactuurPdf")]);
     return pdf(<FactuurPdf gegevens={{ ...gegevens, logoUrl: logoBreedUrl() }} />).toBlob();
   }
+
+  // Eén keer maken en bewaren; bij een fout mag een volgende tik het opnieuw proberen.
+  function deelbestand(): Promise<File> {
+    klaarstaand.current ??= maakPdf().then(
+      (b) => new File([b], bestandsnaam, { type: "application/pdf" }),
+      (e) => {
+        klaarstaand.current = null;
+        throw e;
+      },
+    );
+    return klaarstaand.current;
+  }
+
+  // Telefoon: de PDF alvast maken, want delen mag alleen kort na een tik.
+  const vooraf = telefoon && kanDelen && Boolean(email);
+  useEffect(() => {
+    if (vooraf) deelbestand().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- alleen bij het openen
+  }, [vooraf]);
 
   async function mailMetPdf(aan: string) {
     setMelding(null);
@@ -55,15 +74,15 @@ export default function FactuurPdfKnoppen({
     let gekopieerd = false;
     try {
       const kopie = navigator.clipboard?.writeText(aan).then(() => true, () => false);
-      klaarstaand.current ??= new File([await maakPdf()], bestandsnaam, { type: "application/pdf" });
+      const bestand = await deelbestand();
       gekopieerd = (await kopie) ?? false;
-      await navigator.share({ files: [klaarstaand.current], title: mail.onderwerp, text: mail.tekst });
+      await navigator.share({ files: [bestand], title: mail.onderwerp, text: mail.tekst });
       setMelding({ tekst: gekopieerd ? `Plak bij ‘Aan’ het adres ${aan}; het is al gekopieerd.` : `Vul bij ‘Aan’ in: ${aan}` });
     } catch (e) {
       const naam = e instanceof DOMException ? e.name : "";
       // De telefoon staat delen alleen kort na een tik toe; het maken van de PDF kan langer duren.
       if (naam === "NotAllowedError") setMelding({ tekst: "De PDF staat klaar. Tik nog een keer op de knop." });
-      else if (naam !== "AbortError") setMelding({ tekst: "Delen is niet gelukt. Gebruik ‘Mail zonder bijlage’ en voeg de PDF zelf toe.", fout: true });
+      else if (naam !== "AbortError") setMelding({ tekst: "Delen is niet gelukt. Probeer het opnieuw, of download de PDF en voeg hem zelf toe in Outlook.", fout: true });
     } finally {
       setBezig(false);
     }
@@ -85,19 +104,13 @@ export default function FactuurPdfKnoppen({
                   {bezig ? "Mail maken…" : telefoon ? "✉ Mail met PDF" : "✉ Mail met PDF (Outlook)"}
                 </button>
               )}
-              <a
-                href={mailtoLink(email, mail)}
-                className={`${knop} ${!metPdf ? "bg-merk-donker text-white" : "border border-merk-licht text-merk-donker hover:bg-merk-zacht"}`}
-              >
-                ✉ {metPdf ? "Mail zonder bijlage" : "Mail openen"}
-              </a>
             </div>
             <p className="text-xs text-gray-500">
-              {telefoon && kanDelen
-                ? `Kies Outlook; de PDF en de tekst gaan mee. Het adres van de klant is gekopieerd: plak het bij ‘Aan’. Verstuur vanaf ${AFZENDER_EMAIL}.`
+              {!metPdf
+                ? "Deze browser kan geen PDF meesturen. Download de PDF en voeg hem zelf toe in Outlook."
                 : telefoon
-                ? "Ontvanger en tekst zijn al ingevuld. Download eerst de PDF en voeg die zelf toe als bijlage."
-                : `Controleer in Outlook of bij ‘Van’ ${AFZENDER_EMAIL} staat. Bij ‘Mail zonder bijlage’ voeg je de PDF zelf toe.`}
+                  ? `Kies in het deelmenu Outlook. De PDF en de tekst gaan mee. Het adres van de klant is gekopieerd: plak het bij ‘Aan’. Verstuur vanaf ${AFZENDER_EMAIL}.`
+                  : `Controleer in Outlook of bij ‘Van’ ${AFZENDER_EMAIL} staat.`}
             </p>
           </>
         ) : (

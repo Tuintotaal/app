@@ -1,5 +1,5 @@
 // De mail bij een factuur: ontvanger, onderwerp en tekst staan klaar in het mailprogramma.
-// Met een mailto-link kan geen bijlage mee; daarvoor maakt maakEml een conceptmail met de PDF erin.
+// Computer: maakEml maakt een conceptmail met de PDF erin. Telefoon: deelmenu met PDF en tekst.
 import type { Betaalconditie } from "./facturen";
 import { toonDatum } from "./datum";
 import { toonBedrag, type Centen } from "./geld";
@@ -71,10 +71,6 @@ export function maakMail(g: MailGegevens, eigenTekst: string | null): { onderwer
     .join("\n")
     .replace(/\{(\w+)\}/g, (heel, naam: string) => invullen[naam] ?? heel);
   return { onderwerp: `${g.isCredit ? "Creditfactuur" : "Factuur"} ${g.factuurnummer} van ${g.bedrijfNaam}`, tekst };
-}
-
-export function mailtoLink(aan: string, { onderwerp, tekst }: { onderwerp: string; tekst: string }): string {
-  return `mailto:${encodeURIComponent(aan).replace("%40", "@")}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(tekst.replace(/\n/g, "\r\n"))}`;
 }
 
 // ---------- Conceptmail met de PDF als bijlage (.eml), voor Outlook op de computer ----------
