@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
-import PdfKnoppen, { bewaarBestand, geenAbonnement, logoBreedUrl } from "@/components/PdfKnoppen";
+import { useState } from "react";
+import DeelOpTelefoon from "@/components/DeelOpTelefoon";
+import PdfKnoppen, { logoBreedUrl } from "@/components/PdfKnoppen";
 import { AFZENDER_EMAIL } from "@/lib/huisstijl";
 import { maakEml } from "@/lib/factuurmail";
-import DeelOpTelefoon from "./DeelOpTelefoon";
+import { bewaarBestand, useTelefoon } from "@/lib/pdfdelen";
 import type { FactuurPdfGegevens } from "./FactuurPdf";
-
-const isTelefoon = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 export default function FactuurPdfKnoppen({
   gegevens,
@@ -23,7 +22,7 @@ export default function FactuurPdfKnoppen({
   email: string | null;
   mail: { onderwerp: string; tekst: string };
 }) {
-  const telefoon = useSyncExternalStore(geenAbonnement, isTelefoon, () => null); // null: nog niet bekend
+  const telefoon = useTelefoon();
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<{ tekst: string; fout?: boolean } | null>(null);
 
@@ -67,7 +66,7 @@ export default function FactuurPdfKnoppen({
 
   return (
     <div className="flex flex-col gap-3">
-      <PdfKnoppen bestandsnaam={bestandsnaam} maakPdf={maakPdf} />
+      <PdfKnoppen versie={bestandsnaam} bestandsnaam={bestandsnaam} maakPdf={maakPdf} />
 
       <div className="flex flex-col gap-2 border-t border-gray-100 pt-3">
         {email ? (

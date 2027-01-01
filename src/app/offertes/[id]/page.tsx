@@ -41,7 +41,7 @@ type OfferteMetProject = {
   inleiding: string | null;
   afsluiting: string | null;
   project:
-    | (PdfProject & { id: string; klant: (PdfKlant & { id: string }) | null })
+    | (PdfProject & { id: string; klant: (PdfKlant & { id: string; email: string | null }) | null })
     | null;
   tuindelen: TuindeelRij[];
 };
@@ -57,7 +57,7 @@ export default async function OffertePagina({ params }: PageProps<"/offertes/[id
       .select(
         `id, offertenummer, datum, geldig_tot, status, inleiding, afsluiting,
          project:projecten(id, naam, projectnummer, adres, postcode, plaats,
-           klant:klanten(id, naam, adres, postcode, plaats)),
+           klant:klanten(id, naam, adres, postcode, plaats, email)),
          ${OFFERTE_INHOUD}`,
       )
       .eq("id", id)
@@ -120,6 +120,7 @@ export default async function OffertePagina({ params }: PageProps<"/offertes/[id
               klant: project?.klant ?? null,
               project,
             },
+            email: project?.klant?.email ?? null,
             bestandsnaam: `Offerte ${offerte.offertenummer}${project?.klant ? ` - ${project.klant.naam}` : ""}.pdf`.replace(/[\\/:*?"<>|]/g, ""),
           }}
         />

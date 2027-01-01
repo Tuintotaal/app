@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import PdfKnoppen, { logoBreedUrl, PdfFout } from "@/components/PdfKnoppen";
+import PdfKnoppen, { logoBreedUrl } from "@/components/PdfKnoppen";
+import { PdfFout } from "@/lib/pdfdelen";
 import type { UrenRij } from "./UrenPdf";
 
 // Uren van een gekozen periode downloaden: als PDF of als bestand voor Excel.
@@ -35,7 +36,7 @@ export default function UrenExport({ standaardVan, standaardTot }: { standaardVa
         </label>
       </div>
       {!geldig && <p className="text-sm text-amber-800">Kies een begin- en einddatum; de einddatum mag niet vóór de begindatum liggen.</p>}
-      <PdfKnoppen bestandsnaam={`Uren ${van} tot ${tot}.pdf`} maakPdf={maakPdf} uitgeschakeld={!geldig} />
+      <PdfKnoppen versie={`${van} ${tot}`} bestandsnaam={`Uren ${van} tot ${tot}.pdf`} maakPdf={maakPdf} uitgeschakeld={!geldig} />
       {geldig && (
         <a href={adres} download className="self-start rounded-lg border border-merk-licht px-3 py-2 text-sm font-semibold text-merk-donker hover:bg-merk-zacht">
           Excel downloaden

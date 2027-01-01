@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-
-export const geenAbonnement = () => () => {};
+import { bewaarBestand, geenAbonnement, PdfFout, useTelefoon } from "@/lib/pdfdelen";
+import DeelOpTelefoon from "./DeelOpTelefoon";
 
 // Kan dit apparaat een PDF delen (mail, WhatsApp)? Meestal alleen op telefoons.
 let kanDelenUitkomst: boolean | null = null;
@@ -18,31 +18,22 @@ function kanBestandDelen(): boolean {
   return kanDelenUitkomst;
 }
 
-// Fout met een eigen melding voor de gebruiker.
-export class PdfFout extends Error {}
-
-// Zet een bestand in de map Downloads.
-export function bewaarBestand(inhoud: Blob, bestandsnaam: string) {
-  const url = URL.createObjectURL(inhoud);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = bestandsnaam;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-// Knoppen om een PDF te downloaden of (op de telefoon) te delen. maakPdf maakt de PDF pas als erop wordt getikt.
+// Knoppen om een PDF te downloaden of te delen. Op de computer maakt maakPdf de PDF pas als erop wordt geklikt;
+// op de telefoon vooraf (zie DeelOpTelefoon), en opnieuw zodra `versie` verandert.
 export default function PdfKnoppen({
   maakPdf,
   bestandsnaam,
+  versie,
+  email,
   uitgeschakeld = false,
 }: {
   maakPdf: () => Promise<Blob>;
   bestandsnaam: string;
+  versie: string; // verandert zodra de inhoud van de PDF verandert
+  email?: string | null; // van de klant, om te kopiëren op de telefoon
   uitgeschakeld?: boolean;
 }) {
+  const telefoon = useTelefoon();
   const [bezig, setBezig] = useState<"downloaden" | "delen" | null>(null);
   const [fout, setFout] = useState<string | null>(null);
   const kanDelen = useSyncExternalStore(geenAbonnement, kanBestandDelen, () => false);
@@ -74,6 +65,15 @@ export default function PdfKnoppen({
     } finally {
       setBezig(null);
     }
+  }
+
+  if (telefoon === null) return <p className="text-sm text-gray-500">Laden…</p>;
+  if (telefoon) {
+    return uitgeschakeld ? (
+      <button type="button" disabled className="rounded-lg bg-merk-donker px-4 py-3 font-semibold text-white opacity-50">Delen</button>
+    ) : (
+      <DeelOpTelefoon key={versie} maakPdf={maakPdf} bestandsnaam={bestandsnaam} email={email} />
+    );
   }
 
   const knop = "rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50";

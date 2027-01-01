@@ -49,7 +49,7 @@ export default function OfferteBewerker({
   beginTuindelen: TuindeelInvoer[];
   groepen: Prijsgroep[];
   artikelen: Prijsitem[];
-  pdf: { basis: Omit<OffertePdfGegevens, "kop" | "tuindelen" | "logoUrl">; bestandsnaam: string };
+  pdf: { basis: Omit<OffertePdfGegevens, "kop" | "tuindelen" | "logoUrl">; bestandsnaam: string; email: string | null };
 }) {
   const alleenLezen = status !== "concept";
   const router = useRouter();
@@ -238,6 +238,8 @@ export default function OfferteBewerker({
             return maak(<OffertePdf gegevens={{ ...pdf.basis, kop, tuindelen, logoUrl: logoBreedUrl() }} />).toBlob();
           }}
           bestandsnaam={pdf.bestandsnaam}
+          versie={opgeslagen}
+          email={pdf.email}
           uitgeschakeld={gewijzigd || tuindelen.length === 0}
         />
         {alleenLezen && melding?.soort === "fout" && (
