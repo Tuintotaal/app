@@ -6,7 +6,7 @@ export const geenAbonnement = () => () => {};
 
 // Kan dit apparaat een PDF delen (mail, WhatsApp)? Meestal alleen op telefoons.
 let kanDelenUitkomst: boolean | null = null;
-export function kanBestandDelen(): boolean {
+function kanBestandDelen(): boolean {
   if (kanDelenUitkomst === null) {
     try {
       const test = new File([""], "test.pdf", { type: "application/pdf" });
